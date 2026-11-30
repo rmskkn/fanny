@@ -12,6 +12,14 @@
 #include "thermal.h"
 
 #define FW_VERSION "fanctl 2.1"
+/* Build identity, not the wire-protocol version above: "fanny_<x.y.z>_<git
+ * hash>", injected by firmware/Makefile's $(FANNY_VERSION) (git describe's
+ * nearest tag + the short commit hash) for the real target build. Host
+ * builds (make test, make analyze) get this fallback instead -- they don't
+ * need, and shouldn't force, a git-derived string. */
+#ifndef FANNY_VERSION_STRING
+#define FANNY_VERSION_STRING "fanny_0.0.0_unknown"
+#endif
 #define LINE_MAX   64
 #define MAX_ARGS   3
 
@@ -328,9 +336,11 @@ void protocol_exec(char *s)
 	} else if (strcmp(argv[0], "ping") == 0 && argc == 1) {
 	} else if (strcmp(argv[0], "version") == 0 && argc == 1) {
 		emit(FW_VERSION);
+	} else if (strcmp(argv[0], "fwver") == 0 && argc == 1) {
+		emit(FANNY_VERSION_STRING);
 	} else if (strcmp(argv[0], "help") == 0 && argc == 1) {
 		emit("get | set <1-4|all> <0-100> | mode <1-4|all> pwm|dc | "
-		     "curve <1-4|all> [t:d,...] | auto on|off | update | ping | version");
+		     "curve <1-4|all> [t:d,...] | auto on|off | update | ping | version | fwver");
 	} else {
 		err = "unknown command";
 	}

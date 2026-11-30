@@ -62,6 +62,21 @@ APP_SRCS := Core/main.c \
 APP_OBJS := $(APP_SRCS:%.c=$(BUILD)/%.o)
 APP_CFLAGS := $(CFLAGS) -ICore -IApp -IUSB_DEVICE
 
+# Build identity string for the "fwver" line command (App/protocol.c):
+# "fanny_<nearest tag, v stripped>_<short commit hash>". Falls back to
+# 0.0.0/unknown outside a git checkout or before the first tag. Re-run on
+# every build (App/protocol.o gets its own always-rebuild rule below)
+# rather than cached, so it can't drift from the actual commit.
+GIT_TAG     := $(shell git describe --tags --abbrev=0 2>/dev/null | sed 's/^v//')
+GIT_HASH    := $(shell git rev-parse --short HEAD 2>/dev/null)
+FANNY_VERSION := fanny_$(if $(GIT_TAG),$(GIT_TAG),0.0.0)_$(if $(GIT_HASH),$(GIT_HASH),unknown)
+
+$(BUILD)/App/protocol.o: App/protocol.c FORCE
+	@mkdir -p $(dir $@)
+	$(CC) $(APP_CFLAGS) -DFANNY_VERSION_STRING='"$(FANNY_VERSION)"' -c $< -o $@
+
+FORCE:
+
 # --- bootloader (Bootloader/, plus the two chunky lib/ files it needs for
 # format2's image descriptor and frame CRCs; chunky_format.h is header-only) ---
 BOOT_TARGET := $(BUILD)/bootloader
@@ -213,7 +228,7 @@ analyze: $(OPENCM3_DIR)/lib/libopencm3_stm32f1.a
 		$(ANALYZE_SRCS) -q || status=1; \
 	exit $$status
 
-.PHONY: help full_fw flash_fw ota_fw flash_ota test clean analyze
+.PHONY: help full_fw flash_fw ota_fw flash_ota test clean analyze FORCE
 
 -include $(APP_OBJS:.o=.d)
 -include $(BOOT_OBJS:.o=.d)

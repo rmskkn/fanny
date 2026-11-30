@@ -9,6 +9,7 @@ Examples:
     fanctl.py mode 3 dc
     fanctl.py auto on          # board runs its own NTC curve, no host needed
     fanctl.py watch            # print status every second; keeps failsafe from tripping
+    fanctl.py fwver            # build identity: fanny_<x.y.z>_<short git hash>
 
 The firmware returns all fans to 100 % when it hears nothing for 20 s,
 so a control daemon must send a command (e.g. `ping`) more often than that.
@@ -76,6 +77,7 @@ def main():
     parser.add_argument("-p", "--port", default=DEFAULT_PORT)
     sub = parser.add_subparsers(dest="cmd", required=True)
     sub.add_parser("get")
+    sub.add_parser("fwver", help="build identity, e.g. fanny_1.1.0_ef1751d")
     p_set = sub.add_parser("set")
     p_set.add_argument("fan", help="1-4 or all")
     p_set.add_argument("duty", type=int, help="0-100")
@@ -92,6 +94,8 @@ def main():
     try:
         if args.cmd == "get":
             print("\n".join(fc.command("get")))
+        elif args.cmd == "fwver":
+            print("\n".join(fc.command("fwver")))
         elif args.cmd == "set":
             fc.command(f"set {args.fan} {args.duty}")
         elif args.cmd == "mode":
