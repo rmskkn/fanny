@@ -13,6 +13,7 @@ plus pyserial, no chunky checkout needed at run time.
 Examples:
     fwtool.py build firmware/build/fanny_app.bin -v 2 -o update.img
     fwtool.py flash firmware/build/fanny_app.bin -v 2
+    fwtool.py flash fanny_ota.img              # already sealed, e.g. a release asset
 
 flash first sends "update" over the running app's ASCII protocol (same
 as fanctl.py's command link) to reboot into the bootloader, then speaks
@@ -178,9 +179,10 @@ def main():
     p_build.add_argument("-v", "--version", type=int, required=True)
     p_build.add_argument("-o", "--out", required=True)
 
-    p_flash = sub.add_parser("flash", help="build and stream the update over USB CDC")
-    p_flash.add_argument("bin", help="raw app binary, e.g. firmware/build/fanny_app.bin")
-    p_flash.add_argument("-v", "--version", type=int, required=True)
+    p_flash = sub.add_parser("flash", help="stream an update over USB CDC")
+    p_flash.add_argument("bin", help="raw app binary (with -v), or an already-sealed "
+                                      "image such as a release's fanny_ota.img (without -v)")
+    p_flash.add_argument("-v", "--version", type=int)
 
     args = parser.parse_args()
 
@@ -193,7 +195,12 @@ def main():
             f.write(image)
         print(f"wrote {len(image)} B to {args.out}")
     elif args.cmd == "flash":
-        image = build_image(bin_bytes, args.version)
+        if args.version is None:
+            if len(bin_bytes) != APP_SIZE:
+                raise ValueError(f"{len(bin_bytes)} B is not a sealed {APP_SIZE} B image; pass -v to seal {args.bin} first")
+            image = bin_bytes
+        else:
+            image = build_image(bin_bytes, args.version)
         flash(args.port, image)
         print("update flashed and verified")
 

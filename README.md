@@ -251,27 +251,64 @@ your module and raise `TOP_CLEAR` if it stands taller.
 ```sh
 git clone --recurse-submodules git@github.com:rmskkn/fanny.git
 cd fanny
-make                 # firmware/build/fanny.elf, .bin (~11.5 KiB flash)
-make flash           # flash fanny.bin, OpenOCD + ST-Link over SWD
-make test            # host-side protocol and conversion tests
+make full_fw         # firmware/build/fanny.bin: bootloader + app, boots on its own
+make flash_fw        # flash it, OpenOCD + ST-Link over SWD
+make test            # firmware and host/ tests
 make analyze         # clang static analyzer over the firmware sources
 ```
 
-The first `make` builds libopencm3 for STM32F1 only. It also runs
-`git submodule update --init` when the clone has no submodule checkout. The
+The first build also compiles libopencm3 for STM32F1 and runs
+`git submodule update --init` if the clone has no submodule checkout yet. The
 same targets work from inside `firmware/`.
 
-`make flash` wraps this OpenOCD call, with an ST-Link programmer on the
-Blue Pill's SWD header. `fanny.bin` is a raw image with no load address, so
-one is given on the command line, the start of flash on this MCU:
+`make flash_fw` wraps this OpenOCD call, with an ST-Link programmer on the
+Blue Pill's SWD header. `fanny.bin` has no load address of its own, so one is
+given on the command line, the start of flash on this MCU:
 
 ```sh
 openocd -f interface/stlink.cfg -f target/stm32f1x.cfg \
     -c "program firmware/build/fanny.bin verify reset exit 0x08000000"
 ```
 
-`fanny.elf` still builds alongside it (`make` keeps producing both), kept
-for `arm-none-eabi-size` and debugging, but flashing only ever needs the bin.
+`bootloader.elf`/`fanny_app.elf` still build alongside it, kept for
+`arm-none-eabi-size` and debugging, but flashing a blank board only ever
+needs `fanny.bin`.
+
+### Updating firmware over USB
+
+A blank board's first flash still needs SWD, with `make full_fw` and
+`make flash_fw` above. Every update after that goes over the same USB CDC
+link the host tools already use, no SWD required.
+
+To flash a published release without building anything locally, grab
+`fanny_ota.img` from the [releases
+page](https://github.com/rmskkn/fanny/releases) and send it as is:
+
+```sh
+python3 host/fwtool.py flash fanny_ota.img
+```
+
+This sends `update` over the running app's own line protocol, which
+reboots the board into its bootloader. The bootloader erases the app
+region, writes the new image, checks its SHA-256, and boots it.
+
+To flash a local app build with a version of your own instead:
+
+```sh
+python3 host/fwtool.py flash firmware/build/fanny_app.bin -v 2
+```
+
+`-v` gets sealed into the image as the version the bootloader checks on
+every boot, and doubles as an anti-rollback counter, so don't reuse a
+number already shipped. To build that sealed image without flashing it:
+
+```sh
+python3 host/fwtool.py build firmware/build/fanny_app.bin -v 2 -o update.img
+```
+
+The image format `fwtool.py` builds, and the bootloader checks, comes from
+the `firmware/Bootloader/chunky` submodule
+([rmskkn/chunky_mcu_updater](https://github.com/rmskkn/chunky_mcu_updater)).
 
 ### Failsafe behaviour
 
@@ -411,31 +448,6 @@ systemctl --user daemon-reload
 systemctl --user enable --now fancontrold.service
 loginctl enable-linger "$USER"   # only if the board must run with no user session logged in
 ```
-
-### Updating firmware via USB
-
-A fresh board's first flash still needs SWD: `make ota_fw` builds the
-bootloader and app, `make flash_ota` writes the app part at its fixed
-address (the bootloader itself has no `make` target yet, so it still
-needs its own manual OpenOCD `program` command). From there, every
-later update goes over the same USB CDC link, no SWD needed.
-
-```sh
-python3 host/fwtool.py flash firmware/build/fanny_app.bin -v 2
-```
-
-This sends `update` to the running app, which reboots into the bootloader.
-The bootloader erases the app region, writes the new image, checks its
-SHA-256, and boots it. `-v` sets the version number sealed into the image;
-bump it on every release. To build the sealed image without flashing it:
-
-```sh
-python3 host/fwtool.py build firmware/build/fanny_app.bin -v 2 -o update.img
-```
-
-The image format `fwtool.py` builds, and the bootloader checks, comes from
-the `firmware/Bootloader/chunky` submodule
-([rmskkn/chunky_mcu_updater](https://github.com/rmskkn/chunky_mcu_updater)).
 
 ## Known limits
 

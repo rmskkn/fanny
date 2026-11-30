@@ -199,6 +199,24 @@ class MainTest(unittest.TestCase):
         self.assertEqual(port, fwtool.DEFAULT_PORT)
         self.assertEqual(len(image), fwtool.APP_SIZE)
 
+    def test_flash_streams_already_sealed_image_without_version(self):
+        handle = mock_open(read_data=b"\xAB" * fwtool.APP_SIZE)
+        with patch("builtins.open", handle), \
+             patch("fwtool.flash") as flash_fn, \
+             patch("sys.argv", ["fwtool.py", "flash", "fanny_ota.img"]):
+            fwtool.main()
+        flash_fn.assert_called_once()
+        port, image = flash_fn.call_args[0]
+        self.assertEqual(port, fwtool.DEFAULT_PORT)
+        self.assertEqual(image, b"\xAB" * fwtool.APP_SIZE)
+
+    def test_flash_rejects_wrong_size_file_without_version(self):
+        handle = mock_open(read_data=b"\xAB" * 10)
+        with patch("builtins.open", handle), \
+             patch("sys.argv", ["fwtool.py", "flash", "app.bin"]):
+            with self.assertRaisesRegex(ValueError, "not a sealed"):
+                fwtool.main()
+
     def test_flash_nak_propagates_from_main(self):
         # main() itself doesn't catch anything -- that's the __main__
         # guard's job (sys.exit(str(e))), which calling main() directly
