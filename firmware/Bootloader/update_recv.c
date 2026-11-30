@@ -8,6 +8,7 @@
 #include <libopencm3/stm32/rcc.h>
 
 #include "board.h"
+#include "boot_state.h"
 #include "flash_layout.h"
 #include "flash_port_stm32.h"
 #include "fw_image.h"
@@ -147,12 +148,10 @@ void update_recv_run(bool fault)
 
 		if (ok && fw_image_verify(NULL)) {
 			send_frame(FU_ACK, NULL, 0);
-			/* send_frame() only hands the ACK to the endpoint FIFO, not
-			 * onto the bus -- keep polling a moment so the host actually
-			 * reads it before usb_cdc_detach() pulls D+ for the clean
-			 * disconnect below. */
+			/* Let the ACK actually reach the host before detaching. */
 			for (uint32_t t0 = millis(); ms_since(t0, millis()) < 5;)
 				usb_cdc_poll();
+			g_boot_state.fail_magic = 0;
 			usb_cdc_detach();
 			scb_reset_system();
 		}

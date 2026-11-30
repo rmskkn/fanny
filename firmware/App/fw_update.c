@@ -3,16 +3,13 @@
 
 #include <libopencm3/cm3/scb.h>
 
+#include "boot_state.h"
 #include "fw_update.h"
 #include "usb_cdc.h"
 
-/* Same address as Bootloader/boot_main.c's own g_boot_magic: both links
- * place ram's one and only .noinit variable at ORIGIN(ram) (see
- * cortex-m-generic.ld's ".noinit (NOLOAD) : { *(.noinit*) } >ram", the
- * first thing placed in ram), so this coincides with the bootloader's
- * copy without either side needing a shared symbol. */
+/* g_boot_state is at a fixed linker-assigned address (Core/boot_state.h);
+ * only .magic is this side's business. */
 #define BOOT_MAGIC 0x5A5AA5A5u
-__attribute__((section(".noinit"))) static volatile uint32_t g_boot_magic;
 
 void fw_update_start(void)
 {
@@ -20,6 +17,6 @@ void fw_update_start(void)
 	 * never replies "ok" to it), so detach can run right before the
 	 * reset with no drain wait. */
 	usb_cdc_detach();
-	g_boot_magic = BOOT_MAGIC;
+	g_boot_state.magic = BOOT_MAGIC;
 	scb_reset_system();
 }

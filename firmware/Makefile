@@ -62,9 +62,8 @@ APP_SRCS := Core/main.c \
 APP_OBJS := $(APP_SRCS:%.c=$(BUILD)/%.o)
 APP_CFLAGS := $(CFLAGS) -ICore -IApp -IUSB_DEVICE -I$(BUILD)
 
-# Build identity header for "fwver" (App/protocol.c): "fanny_<tag>_<hash>".
-# Regenerated every build, not checked in; a real (not order-only)
-# prerequisite of protocol.o so a value change forces a rebuild.
+# Build identity header for "fwver" (App/protocol.c), regenerated every
+# build so it can't go stale.
 $(BUILD)/git_version.h: FORCE
 	@mkdir -p $(dir $@)
 	@tag="$$(git describe --tags --abbrev=0 2>/dev/null | sed 's/^v//')"; \
@@ -132,13 +131,8 @@ flash_ota: $(APP_TARGET).bin
 # first-time flashing of a blank board over SWD. The bootloader image is
 # padded with 0xff out to APP_BASE (Core/flash_layout.h) so the app lands
 # at the offset it was linked for, then the sealed app binary is appended.
-#
-# The app alone ($(APP_TARGET).bin) has no format2 descriptor -- only
-# host/fwtool.py's build/flash seals one -- so Bootloader/fw_image.c's
-# fw_image_verify() always rejects it and the board never leaves the
-# bootloader. Reusing fwtool.py's own build step here (rather than a
-# second, C-side sealer) seals it at build time too, so a from-blank SWD
-# flash boots on its own like the help text promises. ---
+# Sealed via fwtool.py's own build step, so fw_image_verify() passes and
+# a from-blank SWD flash boots on its own. ---
 APP_VERSION ?= 0
 
 $(BUILD)/bootloader_padded.bin: $(BOOT_TARGET).elf

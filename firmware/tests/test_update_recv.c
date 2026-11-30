@@ -27,12 +27,17 @@
 #include <libopencm3/stm32/rcc.h>
 
 #include "board.h"
+#include "boot_state.h"
 #include "flash_layout.h"
 #include "update_recv.h"
 #include "usb_cdc.h"
 #include "util.h" /* chunky_bootloader/lib/util.h: crc32_buf(), same CRC the device checks frames with */
 
 #include "build_test_image.h"
+
+/* Bootloader/boot_main.c's crash-loop counter, cleared by update_recv.c
+ * on a successful update; this test only needs it to link. */
+volatile struct boot_state g_boot_state;
 
 /* Mirrors Bootloader/update_recv.c's own private frame format (not
  * exposed by update_recv.h, so duplicated here the same way
