@@ -197,16 +197,21 @@ static void set_config(usbd_device *dev, uint16_t wValue)
 				       USB_REQ_TYPE_TYPE | USB_REQ_TYPE_RECIPIENT, control_request);
 }
 
+void usb_cdc_detach(void)
+{
+	/* D+ has a fixed 1.5k pull-up: hold it low briefly so the host sees a clean disconnect. */
+	gpio_clear(GPIOA, GPIO12);
+	gpio_set_mode(GPIOA, GPIO_MODE_OUTPUT_2_MHZ, GPIO_CNF_OUTPUT_PUSHPULL, GPIO12);
+	for (uint32_t t0 = millis(); ms_since(t0, millis()) < 10;)
+		;
+}
+
 void usb_cdc_init(void)
 {
 	rcc_periph_clock_enable(RCC_GPIOA);
 	rcc_periph_clock_enable(RCC_USB);
 
-	/* D+ has a fixed 1.5k pull-up: hold it low briefly so the host re-enumerates after reset. */
-	gpio_clear(GPIOA, GPIO12);
-	gpio_set_mode(GPIOA, GPIO_MODE_OUTPUT_2_MHZ, GPIO_CNF_OUTPUT_PUSHPULL, GPIO12);
-	for (uint32_t t0 = millis(); ms_since(t0, millis()) < 10;)
-		;
+	usb_cdc_detach();
 	gpio_set_mode(GPIOA, GPIO_MODE_INPUT, GPIO_CNF_INPUT_FLOAT, GPIO12);
 
 	desig_get_unique_id_as_string(serial, sizeof(serial));

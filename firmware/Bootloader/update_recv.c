@@ -147,6 +147,13 @@ void update_recv_run(bool fault)
 
 		if (ok && fw_image_verify(NULL)) {
 			send_frame(FU_ACK, NULL, 0);
+			/* send_frame() only hands the ACK to the endpoint FIFO, not
+			 * onto the bus -- keep polling a moment so the host actually
+			 * reads it before usb_cdc_detach() pulls D+ for the clean
+			 * disconnect below. */
+			for (uint32_t t0 = millis(); ms_since(t0, millis()) < 5;)
+				usb_cdc_poll();
+			usb_cdc_detach();
 			scb_reset_system();
 		}
 		send_frame(FU_NAK, NULL, 0);

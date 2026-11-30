@@ -25,9 +25,14 @@ import sys
 import time
 import zlib
 
-import serial
-
 DEFAULT_PORT = "/dev/ttyACM0"
+
+# update_recv_run() (Bootloader/update_recv.c) blocks on flash erase/program
+# per frame with no flow control back to the host; blasting FU_DATA frames
+# back-to-back overruns its USB CDC RX side (observed: CRC/framing desync,
+# NAK or a timeout on the next attempt). This small a gap was enough to
+# make the stream reliable in testing.
+FRAME_PACING_S = 0.002
 
 # firmware/Core/flash_layout.h
 BOOTLOADER_SIZE = 20 * 1024
@@ -115,7 +120,23 @@ def recv_frame(ser, timeout=5.0):
     return type_, payload
 
 
+def _wait_for_port(port, timeout):
+    """Polls for the device node to re-enumerate; returns the open Serial,
+    or None if it didn't come back within timeout."""
+    import serial
+
+    deadline = time.time() + timeout
+    while time.time() < deadline:
+        try:
+            return serial.Serial(port, 115200, timeout=1.0)
+        except serial.SerialException:
+            time.sleep(0.2)
+    return None
+
+
 def flash(port, image, reboot_timeout=5.0):
+    import serial
+
     with serial.Serial(port, 115200, timeout=1.0) as ser:
         ser.reset_input_buffer()
         ser.write(b"update\n")
@@ -125,14 +146,7 @@ def flash(port, image, reboot_timeout=5.0):
         # device node, so just wait for the port to come back.
         time.sleep(0.3)
 
-    deadline = time.time() + reboot_timeout
-    ser = None
-    while time.time() < deadline:
-        try:
-            ser = serial.Serial(port, 115200, timeout=1.0)
-            break
-        except serial.SerialException:
-            time.sleep(0.2)
+    ser = _wait_for_port(port, reboot_timeout)
     if ser is None:
         raise TimeoutError(f"{port} did not come back after 'update'")
 
@@ -140,7 +154,18 @@ def flash(port, image, reboot_timeout=5.0):
         send_frame(ser, FU_BEGIN)
         for off in range(0, len(image), FU_MAX_PAYLOAD):
             send_frame(ser, FU_DATA, image[off:off + FU_MAX_PAYLOAD])
-        type_, _ = recv_frame(ser, timeout=10.0)
+            time.sleep(FRAME_PACING_S)
+        try:
+            type_, _ = recv_frame(ser, timeout=10.0)
+        except serial.SerialException:
+            # update_recv_run() only tears down USB right after sending
+            # FU_ACK, just before scb_reset_system() -- a NAK loops back
+            # to wait for the next FU_BEGIN and never disconnects. So a
+            # mid-read disconnect here means the update landed; confirm
+            # the reboot instead of reporting this as a failure.
+            if _wait_for_port(port, reboot_timeout) is not None:
+                return
+            raise
         if type_ != FU_ACK:
             raise RuntimeError("bootloader rejected the update (NAK)")
 

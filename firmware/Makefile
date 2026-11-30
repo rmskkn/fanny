@@ -15,7 +15,9 @@
 
 help:
 	@echo "make full_fw    build bootloader + app as one combined image:"
-	@echo "                build/fanny.bin -- for first-time flashing a blank board"
+	@echo "                build/fanny.bin -- boots on its own, no OTA step needed."
+	@echo "                Seals the app with APP_VERSION (default 0; override to set"
+	@echo "                the version a later real OTA update must roll forward from)"
 	@echo "make flash_fw   flash that image with OpenOCD + ST-Link"
 	@echo "make ota_fw     build bootloader.elf/.bin and fanny_app.elf/.bin (inits and builds"
 	@echo "                the libopencm3 submodule on first run)"
@@ -116,12 +118,24 @@ flash_ota: $(APP_TARGET).bin
 # --- full_fw: bootloader + app combined into one flashable image, for
 # first-time flashing of a blank board over SWD. The bootloader image is
 # padded with 0xff out to APP_BASE (Core/flash_layout.h) so the app lands
-# at the offset it was linked for, then the app binary is appended. ---
+# at the offset it was linked for, then the sealed app binary is appended.
+#
+# The app alone ($(APP_TARGET).bin) has no format2 descriptor -- only
+# host/fwtool.py's build/flash seals one -- so Bootloader/fw_image.c's
+# fw_image_verify() always rejects it and the board never leaves the
+# bootloader. Reusing fwtool.py's own build step here (rather than a
+# second, C-side sealer) seals it at build time too, so a from-blank SWD
+# flash boots on its own like the help text promises. ---
+APP_VERSION ?= 0
+
 $(BUILD)/bootloader_padded.bin: $(BOOT_TARGET).elf
 	$(OBJCOPY) -O binary --pad-to=0x08005000 --gap-fill=0xff $< $@
 
-$(BUILD)/fanny.bin: $(BUILD)/bootloader_padded.bin $(APP_TARGET).bin
-	cat $(BUILD)/bootloader_padded.bin $(APP_TARGET).bin > $@
+$(BUILD)/fanny_app_sealed.bin: $(APP_TARGET).bin
+	python3 ../host/fwtool.py build $< -v $(APP_VERSION) -o $@
+
+$(BUILD)/fanny.bin: $(BUILD)/bootloader_padded.bin $(BUILD)/fanny_app_sealed.bin
+	cat $(BUILD)/bootloader_padded.bin $(BUILD)/fanny_app_sealed.bin > $@
 
 full_fw: $(BUILD)/fanny.bin
 	$(SIZE) $(BOOT_TARGET).elf $(APP_TARGET).elf

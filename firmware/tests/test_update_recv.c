@@ -85,6 +85,7 @@ enum { ESCAPE_NONE = 0, ESCAPE_RESET, ESCAPE_STARVED };
 static int escape_reason;
 
 void usb_cdc_init(void) {}
+void usb_cdc_detach(void) {}
 
 void usb_cdc_poll(void)
 {

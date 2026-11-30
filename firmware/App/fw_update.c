@@ -4,6 +4,7 @@
 #include <libopencm3/cm3/scb.h>
 
 #include "fw_update.h"
+#include "usb_cdc.h"
 
 /* Same address as Bootloader/boot_main.c's own g_boot_magic: both links
  * place ram's one and only .noinit variable at ORIGIN(ram) (see
@@ -15,6 +16,10 @@ __attribute__((section(".noinit"))) static volatile uint32_t g_boot_magic;
 
 void fw_update_start(void)
 {
+	/* Nothing is in flight on the CDC link for "update" (App/protocol.c
+	 * never replies "ok" to it), so detach can run right before the
+	 * reset with no drain wait. */
+	usb_cdc_detach();
 	g_boot_magic = BOOT_MAGIC;
 	scb_reset_system();
 }

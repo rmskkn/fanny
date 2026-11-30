@@ -10,6 +10,17 @@
 void usb_cdc_init(void);
 void usb_cdc_poll(void);
 
+/* Pulls D+ low for ~10 ms so the host sees one clean disconnect instead
+ * of whatever state the pin was left in across a reset. Call right
+ * before scb_reset_system() when a reset will re-enumerate the device
+ * (the "update" command, the bootloader's post-update boot into the
+ * app) -- without it the external D+ pull-up can win the gap between
+ * "this image stops driving the pin" and "the next image's own
+ * usb_cdc_init() pulse runs", and the host can catch a glitch instead of
+ * a clean detach/reattach (observed: the CDC device node's minor number
+ * climbing on every reflash instead of being reused). */
+void usb_cdc_detach(void);
+
 /* Pops one received byte; false when the RX buffer is empty. */
 bool usb_cdc_getc(uint8_t *c);
 
