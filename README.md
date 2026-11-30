@@ -289,18 +289,38 @@ python3 host/fwtool.py flash fanny_ota.img
 ```
 
 This sends `update` over the running app's own line protocol, which
-reboots the board into its bootloader. The bootloader erases the app
-region, writes the new image, checks its SHA-256, and boots it.
-
-To flash a local app build with a version of your own instead:
+reboots the board into its bootloader. `fwtool.py` asks the bootloader
+for a hash of each 256-byte chunk it holds, then sends only the 1 KB
+flash pages that differ. Flashing the same build twice sends almost
+nothing. The bootloader checks the whole image's SHA-256 before it
+boots it.
+To build the app from source and flash it the same way:
 
 ```sh
-python3 host/fwtool.py flash firmware/build/fanny_app.bin -v 2
+make flash_ota APP_VERSION=2
 ```
 
-`-v` gets sealed into the image as the version the bootloader checks on
-every boot, and doubles as an anti-rollback counter, so don't reuse a
-number already shipped. To build that sealed image without flashing it:
+That builds `firmware/build/fanny_app.bin` and runs `fwtool.py flash` on
+it. It finds the board by its `/dev/serial/by-id/` name, since the
+`ttyACM` number can change after a reset; set `PORT=` to pick another.
+To watch the update as it happens:
+
+```sh
+make flash_ota APP_VERSION=2 VERBOSE=1
+```
+
+`VERBOSE=1` prints every frame, the board's chunk hashes and the plan
+steps on stdout. `TRACE=/tmp/ota.log` writes the same log to a file. The
+direct form of the same call is:
+
+```sh
+python3 host/fwtool.py flash firmware/build/fanny_app.bin -v 2 -t /tmp/ota.log
+```
+
+`APP_VERSION` (`-v`) gets sealed into the image as the version the
+bootloader checks on every boot, and doubles as an anti-rollback counter,
+so don't reuse a number already shipped. To build that sealed image
+without flashing it:
 
 ```sh
 python3 host/fwtool.py build firmware/build/fanny_app.bin -v 2 -o update.img

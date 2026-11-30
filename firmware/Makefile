@@ -21,9 +21,8 @@ help:
 	@echo "make flash_fw   flash that image with OpenOCD + ST-Link"
 	@echo "make ota_fw     build bootloader.elf/.bin and fanny_app.elf/.bin (inits and builds"
 	@echo "                the libopencm3 submodule on first run)"
-	@echo "make flash_ota  flash fanny_app.bin alone with OpenOCD + ST-Link; assumes a"
-	@echo "                bootloader is already on the board and leaves it untouched"
-	@echo "                (no target here flashes the bootloader binary itself)"
+	@echo "make flash_ota  update the app over USB via the bootloader (host/fwtool.py);"
+	@echo "                sends only changed pages. APP_VERSION=, PORT=, TRACE=file, VERBOSE=1"
 	@echo "make test       host-side unit tests (native gcc)"
 	@echo "make analyze    clang static analyzer + cppcheck over every source this project"
 	@echo "                owns, cross-targeted at the real cpu/ABI. Needs clang-23"
@@ -119,13 +118,13 @@ $(OPENCM3_DIR)/lib/libopencm3_stm32f1.a:
 	test -f $(OPENCM3_DIR)/Makefile || git submodule update --init $(OPENCM3_DIR)
 	$(MAKE) -C $(OPENCM3_DIR) TARGETS=stm32/f1
 
-# The app part of the OTA split, on its own: assumes a bootloader is
-# already on the board and leaves it untouched. Over USB instead, once
-# the bootloader is on the board, use the "update" command plus
-# host/fwtool.py instead of this target.
+# OTA update over USB through the bootloader (host/fwtool.py flash):
+# sends only the flash pages that differ from what's on the board. PORT
+# defaults to the board's stable /dev/serial/by-id name; TRACE=file logs
+# the whole exchange to a file, VERBOSE=1 prints it on stdout.
+PORT ?= $(firstword $(wildcard /dev/serial/by-id/usb-DIY_STM32_PWM_Fan_Controller_*) /dev/ttyACM0)
 flash_ota: $(APP_TARGET).bin
-	openocd -f interface/stlink.cfg -f target/stm32f1x.cfg \
-		-c "program $(APP_TARGET).bin verify reset exit 0x08005000"
+	python3 ../host/fwtool.py -p $(PORT) flash $< -v $(APP_VERSION) $(if $(TRACE),-t $(TRACE),$(if $(VERBOSE),-t))
 
 # --- full_fw: bootloader + app combined into one flashable image, for
 # first-time flashing of a blank board over SWD. The bootloader image is

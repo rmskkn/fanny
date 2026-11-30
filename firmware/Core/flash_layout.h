@@ -39,6 +39,17 @@
 #define FANNY_PRODUCT_ID  0x46414E31u /* "FAN1" */
 #define FANNY_GEOMETRY_ID 0x00000001u
 
+/* chunky SPEC.md 2's geometry terms for delta (plan-based) updates,
+ * derived from the sizes above: the write/hash unit (chunk) and the
+ * erase unit (this MCU's only granularity is a page). */
+#define FANNY_CHUNK_LEN        256u
+#define FANNY_ERASE_LEN        FLASH_PAGE_SIZE
+#define FANNY_CHUNKS_PER_BLOCK (FANNY_ERASE_LEN / FANNY_CHUNK_LEN)
+#define FANNY_BLOCKS           (APP_SIZE / FANNY_ERASE_LEN)
+#define FANNY_CHUNKS           (APP_SIZE / FANNY_CHUNK_LEN)
+_Static_assert(FANNY_BLOCKS == 43u, "host/fwtool.py's BLOCKS drifted from flash_layout.h");
+_Static_assert(FANNY_CHUNKS == 172u, "host/fwtool.py's CHUNKS drifted from flash_layout.h");
+
 /* GNU ld cannot include this header, so Core/stm32f103x8_bootloader.ld
  * and Core/stm32f103x8_app.ld duplicate BOOTLOADER_BASE/_SIZE and
  * APP_BASE/APP_SIZE by hand. These catch the two drifting apart. */
