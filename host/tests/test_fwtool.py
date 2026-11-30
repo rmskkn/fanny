@@ -339,11 +339,22 @@ class MainTest(unittest.TestCase):
         handle = mock_open(read_data=b"\xAB" * 10)
         with patch("builtins.open", handle), \
              patch("fwtool.flash") as flash_fn, \
+             patch("fwtool.usb_port.find_board_port", return_value=fwtool.DEFAULT_PORT), \
              patch("sys.argv", ["fwtool.py", "flash", "app.bin", "-v", "2"]):
             fwtool.main()
         port, image = flash_fn.call_args[0]
         self.assertEqual(port, fwtool.DEFAULT_PORT)
         self.assertEqual(image, fwtool.build_image(b"\xAB" * 10, version=2))
+
+    def test_flash_dash_p_overrides_autodetect(self):
+        handle = mock_open(read_data=b"\xAB" * 10)
+        with patch("builtins.open", handle), \
+             patch("fwtool.flash") as flash_fn, \
+             patch("fwtool.usb_port.find_board_port") as find_fn, \
+             patch("sys.argv", ["fwtool.py", "-p", "/dev/ttyACM9", "flash", "app.bin", "-v", "2"]):
+            fwtool.main()
+        find_fn.assert_not_called()
+        self.assertEqual(flash_fn.call_args[0][0], "/dev/ttyACM9")
 
     def test_flash_takes_already_sealed_image_without_version(self):
         image = fwtool.build_image(b"\xAB" * 10, version=7)

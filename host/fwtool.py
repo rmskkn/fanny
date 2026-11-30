@@ -35,6 +35,8 @@ import zlib
 
 import serial
 
+import usb_port
+
 DEFAULT_PORT = "/dev/ttyACM0"
 
 # update_recv_run() (Bootloader/update_recv.c) blocks on flash erase/program
@@ -364,7 +366,9 @@ def _load_image(path, version):
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    parser.add_argument("-p", "--port", default=DEFAULT_PORT)
+    parser.add_argument("-p", "--port", default=None,
+                        help="default: auto-detect the board's own CDC port, "
+                             f"else {DEFAULT_PORT}")
     sub = parser.add_subparsers(dest="cmd", required=True)
 
     p_build = sub.add_parser("build", help="write the sealed update image to a file")
@@ -380,6 +384,8 @@ def main():
                          help="log every frame, the decoded manifest and the plan (to FILE, or stdout)")
 
     args = parser.parse_args()
+    if args.port is None:
+        args.port = usb_port.find_board_port(DEFAULT_PORT)
 
     if args.cmd == "build":
         with open(args.bin, "rb") as f:

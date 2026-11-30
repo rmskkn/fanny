@@ -22,6 +22,8 @@ import time
 
 import serial
 
+import usb_port
+
 DEFAULT_PORT = "/dev/ttyACM0"
 
 
@@ -74,7 +76,9 @@ class FanController:
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    parser.add_argument("-p", "--port", default=DEFAULT_PORT)
+    parser.add_argument("-p", "--port", default=None,
+                        help="default: auto-detect the board's own CDC port, "
+                             f"else {DEFAULT_PORT}")
     sub = parser.add_subparsers(dest="cmd", required=True)
     sub.add_parser("get")
     sub.add_parser("fwver", help="build identity, e.g. fanny_1.1.0_ef1751d")
@@ -89,6 +93,8 @@ def main():
     p_watch = sub.add_parser("watch")
     p_watch.add_argument("-i", "--interval", type=float, default=1.0)
     args = parser.parse_args()
+    if args.port is None:
+        args.port = usb_port.find_board_port(DEFAULT_PORT)
 
     fc = FanController(args.port)
     try:

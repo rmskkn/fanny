@@ -47,6 +47,7 @@ import subprocess
 import sys
 import time
 
+import usb_port
 from fanctl import DEFAULT_PORT, FanController
 
 FAN_COUNT = 4
@@ -274,7 +275,7 @@ def main():
     if not channels:
         sys.exit(f"{config_path}: no [fanN] section defines a managed channel")
 
-    port = args.port or cfg_port or DEFAULT_PORT
+    port = args.port or cfg_port or usb_port.find_board_port(DEFAULT_PORT)
 
     while True:
         try:
