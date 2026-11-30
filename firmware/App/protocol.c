@@ -12,14 +12,12 @@
 #include "thermal.h"
 
 #define FW_VERSION "fanctl 2.1"
-/* Build identity, not the wire-protocol version above: "fanny_<x.y.z>_<git
- * hash>", injected by firmware/Makefile's $(FANNY_VERSION) (git describe's
- * nearest tag + the short commit hash) for the real target build. Host
- * builds (make test, make analyze) get this fallback instead -- they don't
- * need, and shouldn't force, a git-derived string. */
-#ifndef FANNY_VERSION_STRING
-#define FANNY_VERSION_STRING "fanny_0.0.0_unknown"
-#endif
+/* Build identity, not the wire-protocol version above: FANNY_VERSION_STRING
+ * ("fanny_<x.y.z>_<git hash>") comes from build/git_version.h, generated
+ * fresh by firmware/Makefile on every build from git describe's nearest
+ * tag and HEAD's short hash -- not checked in, and not passed as a -D
+ * flag, so it's an ordinary header include the same as any other. */
+#include "git_version.h"
 #define LINE_MAX   64
 #define MAX_ARGS   3
 

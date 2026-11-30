@@ -60,20 +60,18 @@ APP_SRCS := Core/main.c \
 	App/autocurve.c App/curve_store.c App/fw_update.c \
 	USB_DEVICE/usb_cdc.c
 APP_OBJS := $(APP_SRCS:%.c=$(BUILD)/%.o)
-APP_CFLAGS := $(CFLAGS) -ICore -IApp -IUSB_DEVICE
+APP_CFLAGS := $(CFLAGS) -ICore -IApp -IUSB_DEVICE -I$(BUILD)
 
-# Build identity string for the "fwver" line command (App/protocol.c):
-# "fanny_<nearest tag, v stripped>_<short commit hash>". Falls back to
-# 0.0.0/unknown outside a git checkout or before the first tag. Re-run on
-# every build (App/protocol.o gets its own always-rebuild rule below)
-# rather than cached, so it can't drift from the actual commit.
-GIT_TAG     := $(shell git describe --tags --abbrev=0 2>/dev/null | sed 's/^v//')
-GIT_HASH    := $(shell git rev-parse --short HEAD 2>/dev/null)
-FANNY_VERSION := fanny_$(if $(GIT_TAG),$(GIT_TAG),0.0.0)_$(if $(GIT_HASH),$(GIT_HASH),unknown)
-
-$(BUILD)/App/protocol.o: App/protocol.c FORCE
+# Build identity header for "fwver" (App/protocol.c): "fanny_<tag>_<hash>".
+# Regenerated every build, not checked in; a real (not order-only)
+# prerequisite of protocol.o so a value change forces a rebuild.
+$(BUILD)/git_version.h: FORCE
 	@mkdir -p $(dir $@)
-	$(CC) $(APP_CFLAGS) -DFANNY_VERSION_STRING='"$(FANNY_VERSION)"' -c $< -o $@
+	@tag="$$(git describe --tags --abbrev=0 2>/dev/null | sed 's/^v//')"; \
+	hash="$$(git rev-parse --short HEAD 2>/dev/null)"; \
+	echo "#define FANNY_VERSION_STRING \"fanny_$${tag:-0.0.0}_$${hash:-unknown}\"" > $@
+
+$(BUILD)/App/protocol.o: $(BUILD)/git_version.h
 
 FORCE:
 
@@ -159,9 +157,9 @@ flash_fw: $(BUILD)/fanny.bin
 	openocd -f interface/stlink.cfg -f target/stm32f1x.cfg \
 		-c "program $(BUILD)/fanny.bin verify reset exit 0x08000000"
 
-test:
+test: $(BUILD)/git_version.h
 	@mkdir -p $(BUILD)
-	cc -std=c11 -Wall -Wextra -Werror -ICore -IApp tests/test_protocol.c App/protocol.c \
+	cc -std=c11 -Wall -Wextra -Werror -ICore -IApp -I$(BUILD) tests/test_protocol.c App/protocol.c \
 		-o $(BUILD)/test_protocol
 	$(BUILD)/test_protocol
 	cc -std=c11 -Wall -Wextra -Werror -ICore -IApp -DAUTOCURVE_TEST_HOOKS \
@@ -206,8 +204,8 @@ clean:
 # build-wide suppressions.
 ANALYZE_SRCS := $(APP_SRCS) $(BOOT_OWN_SRCS)
 ANALYZE_INC  := -I$(OPENCM3_DIR)/include -ICore -IApp -IUSB_DEVICE -IBootloader \
-	-I$(CHUNKY_LIB) -I$(FMT_C)
-analyze: $(OPENCM3_DIR)/lib/libopencm3_stm32f1.a
+	-I$(CHUNKY_LIB) -I$(FMT_C) -I$(BUILD)
+analyze: $(OPENCM3_DIR)/lib/libopencm3_stm32f1.a $(BUILD)/git_version.h
 	@incdirs="$$($(CC) $(ARCH) -E -Wp,-v -xc /dev/null 2>&1 \
 		| sed -n '/#include <\.\.\.> search starts here:/,/End of search list\./p' \
 		| sed -e '1d;$$d' -e 's/^ //')"; \
