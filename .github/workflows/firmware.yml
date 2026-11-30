@@ -24,6 +24,9 @@ jobs:
           sudo apt-get update
           sudo apt-get install -y gcc-arm-none-eabi cppcheck
 
+      - name: Install host/ dependencies (full_fw seals via fwtool.py)
+        run: pip install -r host/requirements.txt
+
       # Ubuntu's own archives don't carry clang-23 yet; apt.llvm.org's
       # bootstrap script does, and installs it as clang-23 (matches the
       # local dev machine's own clang-23, see firmware/Makefile).
@@ -34,7 +37,9 @@ jobs:
           sudo ./llvm.sh 23
 
       - name: Build firmware
-        run: make
+        run: |
+          make full_fw
+          make ota_fw
 
       - name: Run static analyzer
         run: make analyze
@@ -47,5 +52,6 @@ jobs:
         with:
           name: fanny-firmware
           path: |
-            firmware/build/fanny.elf
             firmware/build/fanny.bin
+            firmware/build/fanny_app.bin
+            firmware/build/bootloader.bin

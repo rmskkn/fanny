@@ -34,12 +34,23 @@ jobs:
           name: fanny-gerbers
           path: hardware/gerbers
 
+      # OTA image sealed with the release's own version, not the default-0
+      # one firmware.yml builds for every push -- fwtool.py's -v doubles as
+      # the anti-rollback counter, so it has to reflect the actual tag.
+      - name: Seal OTA image with the release version
+        run: |
+          TAG=${GITHUB_REF_NAME#v}
+          IFS=. read -r MAJOR MINOR PATCH <<< "$TAG"
+          VERSION=$((MAJOR * 10000 + MINOR * 100 + PATCH))
+          python3 host/fwtool.py build firmware/build/fanny_app.bin \
+            -v "$VERSION" -o firmware/build/fanny_ota.img
+
       - name: Create release
         uses: softprops/action-gh-release@v2
         with:
           files: |
-            firmware/build/fanny.elf
             firmware/build/fanny.bin
+            firmware/build/fanny_ota.img
             hardware/gerbers/fanny-gerbers.zip
             hardware/case/fan_controller_tray.stl
             hardware/case/fan_controller_cover.stl

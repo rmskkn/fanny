@@ -25,6 +25,8 @@ import sys
 import time
 import zlib
 
+import serial
+
 DEFAULT_PORT = "/dev/ttyACM0"
 
 # update_recv_run() (Bootloader/update_recv.c) blocks on flash erase/program
@@ -123,8 +125,6 @@ def recv_frame(ser, timeout=5.0):
 def _wait_for_port(port, timeout):
     """Polls for the device node to re-enumerate; returns the open Serial,
     or None if it didn't come back within timeout."""
-    import serial
-
     deadline = time.time() + timeout
     while time.time() < deadline:
         try:
@@ -135,8 +135,6 @@ def _wait_for_port(port, timeout):
 
 
 def flash(port, image, reboot_timeout=5.0):
-    import serial
-
     with serial.Serial(port, 115200, timeout=1.0) as ser:
         ser.reset_input_buffer()
         ser.write(b"update\n")
