@@ -281,11 +281,11 @@ A blank board's first flash still needs SWD, with `make full_fw` and
 link the host tools already use, no SWD required.
 
 To flash a published release without building anything locally, grab
-`fanny_ota.img` from the [releases
+`fanny_ota.bin` from the [releases
 page](https://github.com/rmskkn/fanny/releases) and send it as is:
 
 ```sh
-python3 host/fwtool.py flash fanny_ota.img
+python3 host/fwtool.py flash fanny_ota.bin
 ```
 
 This sends `update` over the running app's own line protocol, which
@@ -297,7 +297,7 @@ boots it.
 To build the app from source and flash it the same way:
 
 ```sh
-make flash_ota APP_VERSION=2
+make flash_ota
 ```
 
 That builds `firmware/build/fanny_app.bin` and runs `fwtool.py flash` on
@@ -306,7 +306,7 @@ it. It finds the board by its `/dev/serial/by-id/` name, since the
 To watch the update as it happens:
 
 ```sh
-make flash_ota APP_VERSION=2 VERBOSE=1
+make flash_ota VERBOSE=1
 ```
 
 `VERBOSE=1` prints every frame, the board's chunk hashes and the plan
@@ -314,16 +314,17 @@ steps on stdout. `TRACE=/tmp/ota.log` writes the same log to a file. The
 direct form of the same call is:
 
 ```sh
-python3 host/fwtool.py flash firmware/build/fanny_app.bin -v 2 -t /tmp/ota.log
+python3 host/fwtool.py flash firmware/build/fanny_app.bin -v 0 -t /tmp/ota.log
 ```
 
-`APP_VERSION` (`-v`) gets sealed into the image as the version the
-bootloader checks on every boot, and doubles as an anti-rollback counter,
-so don't reuse a number already shipped. To build that sealed image
-without flashing it:
+`-v` seals a version number into the image; it's needed here only
+because `flash` is given a raw, unsealed binary. This bootloader doesn't
+check the value, so any one works for a local build. `build` defaults it
+to 0 when left out; release builds set it from the tag instead (see the
+release workflow). To build that sealed image without flashing it:
 
 ```sh
-python3 host/fwtool.py build firmware/build/fanny_app.bin -v 2 -o update.img
+python3 host/fwtool.py build firmware/build/fanny_app.bin -o update.img
 ```
 
 The image format `fwtool.py` builds, and the bootloader checks, comes from

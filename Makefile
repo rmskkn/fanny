@@ -7,7 +7,7 @@ help:
 	@echo "make full_fw     build firmware/build/fanny.bin (bootloader + app combined)"
 	@echo "make flash_fw    flash it with OpenOCD + ST-Link"
 	@echo "make ota_fw      build firmware/build/bootloader.elf/.bin + fanny_app.elf/.bin"
-	@echo "make flash_ota   update the app over USB via the bootloader (APP_VERSION=, PORT=, TRACE=, VERBOSE=1)"
+	@echo "make flash_ota   update the app over USB via the bootloader (PORT=, TRACE=, VERBOSE=1)"
 	@echo "make test        unit tests: firmware logic (native) + host/ daemon and CLI"
 	@echo "make analyze     clang static analyzer over the firmware sources"
 	@echo "make clean"

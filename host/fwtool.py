@@ -11,10 +11,10 @@ CRC-32/SHA-256 math must match those C sources exactly). Pure stdlib
 plus pyserial, no chunky checkout needed at run time.
 
 Examples:
-    fwtool.py build firmware/build/fanny_app.bin -v 2 -o update.img
-    fwtool.py flash firmware/build/fanny_app.bin -v 2
-    fwtool.py flash fanny_ota.img              # already sealed, e.g. a release asset
-    fwtool.py flash fanny_ota.img -t ota.log   # also trace every frame, manifest and plan
+    fwtool.py build firmware/build/fanny_app.bin -o update.img
+    fwtool.py flash firmware/build/fanny_app.bin -v 0   # raw bin, seals it first
+    fwtool.py flash fanny_ota.bin              # already sealed, e.g. a release asset
+    fwtool.py flash fanny_ota.bin -t ota.log   # also trace every frame, manifest and plan
 
 flash sends "update" over the running app's ASCII protocol (same as
 fanctl.py's command link) to reboot into the bootloader, asks it for its
@@ -79,15 +79,17 @@ MANIFEST_HEADER_LEN = 13
 ENTRY_HASH, ENTRY_BLANK, ENTRY_UNREADABLE = 0, 1, 2
 
 
-def build_image(bin_bytes, version, security_counter=None):
-    """Returns the APP_SIZE-byte blob update_recv.c expects to receive:
-    bin, 0xFF-padded to APP_IMAGE_LEN, then the 128 B sealed descriptor."""
-    if len(bin_bytes) > APP_IMAGE_LEN:
-        raise ValueError(f"{len(bin_bytes)} B app exceeds {APP_IMAGE_LEN} B app region")
+def build_image(bin_bytes, version, security_counter=None, app_image_len=APP_IMAGE_LEN):
+    """Returns the (app_image_len + 128)-byte blob update_recv.c expects to
+    receive: bin, 0xFF-padded to app_image_len, then the 128 B sealed
+    descriptor. app_image_len defaults to the local flash_layout.h copy;
+    flash() instead passes the size the connected device itself reported."""
+    if len(bin_bytes) > app_image_len:
+        raise ValueError(f"{len(bin_bytes)} B app exceeds {app_image_len} B app region")
     if security_counter is None:
         security_counter = version  # matches chunky's server_session.c/flash_file.c convention
 
-    image = bin_bytes + b"\xFF" * (APP_IMAGE_LEN - len(bin_bytes))
+    image = bin_bytes + b"\xFF" * (app_image_len - len(bin_bytes))
     image_sha256 = hashlib.sha256(image).digest()
 
     body = bytearray(DESCRIPTOR_BODY_LEN)
@@ -98,7 +100,7 @@ def build_image(bin_bytes, version, security_counter=None):
     struct.pack_into("<I", body, 8, FANNY_PRODUCT_ID)
     struct.pack_into("<I", body, 12, version)
     struct.pack_into("<I", body, 16, security_counter)
-    struct.pack_into("<I", body, 20, APP_IMAGE_LEN)
+    struct.pack_into("<I", body, 20, app_image_len)
     struct.pack_into("<I", body, 24, FANNY_GEOMETRY_ID)
     body[28:60] = image_sha256
     # offset 60, 4 B reserved_end: left zero
@@ -120,12 +122,15 @@ BLANK_HASH = chunk_hash(b"\xFF" * CHUNK_LEN)
 
 def parse_manifest(data):
     """SPEC.md 7: returns the chunk hashes of ACTIVE, in chunk order, with a
-    blank chunk as BLANK_HASH and an unreadable one as None."""
+    blank chunk as BLANK_HASH and an unreadable one as None. The device's own
+    chunk count (len of the result) is authoritative for its flash size --
+    flash() derives app_size/app_image_len/blocks from it instead of the
+    local flash_layout.h copy."""
     if len(data) < MANIFEST_HEADER_LEN or data[0:4] != b"CKM2" or data[4] != 2:
         raise ValueError("not a chunky format-2 manifest")
     geometry_id, chunks = struct.unpack_from("<IH", data, 7)
-    if geometry_id != FANNY_GEOMETRY_ID or chunks != CHUNKS:
-        raise ValueError("manifest is for a different flash geometry")
+    if geometry_id != FANNY_GEOMETRY_ID:
+        raise ValueError("manifest is for a different product/format")
     hashes, pos = [], MANIFEST_HEADER_LEN
     for _ in range(2 * chunks):
         tag = data[pos]
@@ -142,17 +147,19 @@ def parse_manifest(data):
     return hashes[:chunks]
 
 
-def build_plan(new_image, active):
+def build_plan(new_image, active, app_size=APP_SIZE, blocks=BLOCKS):
     """Returns a chunky-style plan (SPEC.md 5) that turns the flash the
     device described in its manifest (active: one chunk hash per chunk, as
-    parse_manifest() returns) into new_image, a sealed APP_SIZE-byte image:
+    parse_manifest() returns) into new_image, a sealed app_size-byte image:
     one ERASE per erase block that differs (SPEC.md 8.4 rule 2), then one
     step per chunk in it. A chunk the device already holds in a later block
-    is a 13-byte COPY; anything else is a WRITE carrying its data."""
-    if len(new_image) != APP_SIZE:
-        raise ValueError(f"new image is {len(new_image)} B, not the {APP_SIZE} B slot size")
-    if len(active) != CHUNKS:
-        raise ValueError(f"manifest has {len(active)} chunks, not {CHUNKS}")
+    is a 13-byte COPY; anything else is a WRITE carrying its data.
+    app_size/blocks default to the local flash_layout.h copy; flash() passes
+    the geometry the connected device reported in its manifest instead."""
+    if len(new_image) != app_size:
+        raise ValueError(f"new image is {len(new_image)} B, not the {app_size} B slot size")
+    if len(active) != app_size // CHUNK_LEN:
+        raise ValueError(f"manifest has {len(active)} chunks, not {app_size // CHUNK_LEN}")
 
     sources = {}
     for c, h in enumerate(active):
@@ -161,7 +168,7 @@ def build_plan(new_image, active):
 
     body = bytearray()
     step_count = 0
-    for block in range(BLOCKS):
+    for block in range(blocks):
         chunks = range(block * CHUNKS_PER_BLOCK, (block + 1) * CHUNKS_PER_BLOCK)
         new_hashes = [chunk_hash(new_image[c * CHUNK_LEN:(c + 1) * CHUNK_LEN]) for c in chunks]
         if all(active[c] == h for c, h in zip(chunks, new_hashes)):
@@ -179,7 +186,7 @@ def build_plan(new_image, active):
                 body += bytes([CHUNKY_STEP_WRITE]) + struct.pack("<HH", c, CHUNK_LEN) + h + data
             step_count += 1
 
-    descriptor = new_image[APP_IMAGE_LEN:APP_SIZE]
+    descriptor = new_image[app_size - DESCRIPTOR_LEN:app_size]
     header = (b"CKP2" + bytes([2])
               + struct.pack("<III", FANNY_GEOMETRY_ID, step_count, len(body))
               + descriptor)
@@ -313,7 +320,10 @@ def read_manifest(ser):
         data += payload
 
 
-def flash(port, new_image, reboot_timeout=5.0):
+def flash(port, bin_bytes, version, reboot_timeout=5.0):
+    """bin_bytes is either a raw app binary (version given: sealed here once
+    the device's own reported geometry is known) or an already-sealed image
+    (version is None: checked, not resized, against that geometry)."""
     with serial.Serial(port, 115200, timeout=1.0) as ser:
         ser.reset_input_buffer()
         _t("host->app 'update' (reboot into the bootloader)")
@@ -329,7 +339,21 @@ def flash(port, new_image, reboot_timeout=5.0):
         raise TimeoutError(f"{port} did not come back after 'update'")
 
     with ser:
-        plan_bytes = build_plan(new_image, read_manifest(ser))
+        active = read_manifest(ser)
+        # The device's own chunk count is authoritative for its flash size
+        # (SPEC.md 7.3), not the host's flash_layout.h copy.
+        device_app_size = len(active) * CHUNK_LEN
+        device_blocks = device_app_size // ERASE_LEN
+
+        if version is not None:
+            new_image = build_image(bin_bytes, version, app_image_len=device_app_size - DESCRIPTOR_LEN)
+        elif len(bin_bytes) != device_app_size:
+            raise ValueError(f"{len(bin_bytes)} B is not a sealed {device_app_size} B image "
+                              f"(per the device's own manifest); pass -v to seal it first")
+        else:
+            new_image = bin_bytes
+
+        plan_bytes = build_plan(new_image, active, app_size=device_app_size, blocks=device_blocks)
         _t_plan(plan_bytes)
         send_frame(ser, FU_PLAN_BEGIN)
         for off in range(0, len(plan_bytes), FU_MAX_PAYLOAD):
@@ -352,18 +376,6 @@ def flash(port, new_image, reboot_timeout=5.0):
         return len(plan_bytes)
 
 
-def _load_image(path, version):
-    """A sealed APP_SIZE-byte image: sealed here from a raw app binary when
-    version is given, else read as an already-sealed one."""
-    with open(path, "rb") as f:
-        data = f.read()
-    if version is not None:
-        return build_image(data, version)
-    if len(data) != APP_SIZE:
-        raise ValueError(f"{len(data)} B is not a sealed {APP_SIZE} B image; pass -v to seal {path} first")
-    return data
-
-
 def main():
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("-p", "--port", default=None,
@@ -373,12 +385,12 @@ def main():
 
     p_build = sub.add_parser("build", help="write the sealed update image to a file")
     p_build.add_argument("bin", help="raw app binary, e.g. firmware/build/fanny_app.bin")
-    p_build.add_argument("-v", "--version", type=int, required=True)
+    p_build.add_argument("-v", "--version", type=int, default=0)
     p_build.add_argument("-o", "--out", required=True)
 
     p_flash = sub.add_parser("flash", help="update the board over USB CDC")
     p_flash.add_argument("bin", help="raw app binary (with -v), or an already-sealed "
-                                      "image such as a release's fanny_ota.img (without -v)")
+                                      "image such as a release's fanny_ota.bin (without -v)")
     p_flash.add_argument("-v", "--version", type=int)
     p_flash.add_argument("-t", "--trace", nargs="?", const="-", metavar="FILE",
                          help="log every frame, the decoded manifest and the plan (to FILE, or stdout)")
@@ -396,12 +408,13 @@ def main():
         print(f"wrote {len(image)} B to {args.out}")
     elif args.cmd == "flash":
         global _trace, _trace_t0
-        image = _load_image(args.bin, args.version)
+        with open(args.bin, "rb") as f:
+            bin_bytes = f.read()
         if args.trace is not None:
             _trace = sys.stdout if args.trace == "-" else open(args.trace, "w")
             _trace_t0 = time.time()
         try:
-            sent = flash(args.port, image)
+            sent = flash(args.port, bin_bytes, args.version)
         finally:
             if _trace not in (None, sys.stdout):
                 _trace.close()

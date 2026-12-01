@@ -232,7 +232,7 @@ class FlashTest(unittest.TestCase):
         boot_ser.read.side_effect = _reader(_manifest_reply(self.old) + _wire_frame(fwtool.FU_ACK))
 
         with patch("fwtool.serial.Serial", side_effect=[app_ser, boot_ser]):
-            fwtool.flash("/dev/fake", self.new, reboot_timeout=1.0)
+            fwtool.flash("/dev/fake", self.new, None, reboot_timeout=1.0)
 
         app_ser.write.assert_called_once_with(b"update\n")
         frames = [c.args[0] for c in boot_ser.write.call_args_list]
@@ -247,7 +247,7 @@ class FlashTest(unittest.TestCase):
 
         with patch("fwtool.serial.Serial", side_effect=[app_ser, boot_ser]):
             with self.assertRaises(RuntimeError):
-                fwtool.flash("/dev/fake", self.new, reboot_timeout=1.0)
+                fwtool.flash("/dev/fake", self.new, None, reboot_timeout=1.0)
 
     def test_trace_logs_frames_manifest_and_plan(self):
         app_ser, boot_ser = _serial_mock(), _serial_mock()
@@ -255,7 +255,7 @@ class FlashTest(unittest.TestCase):
         log = io.StringIO()
 
         with patch("fwtool.serial.Serial", side_effect=[app_ser, boot_ser]), patch("fwtool._trace", log):
-            fwtool.flash("/dev/fake", self.new, reboot_timeout=1.0)
+            fwtool.flash("/dev/fake", self.new, None, reboot_timeout=1.0)
 
         text = log.getvalue()
         for want in ("host->app 'update'", "host->dev MANIFEST len=0", "dev->host DATA len=",
@@ -271,7 +271,15 @@ class FlashTest(unittest.TestCase):
         with patch("fwtool.serial.Serial", side_effect=never_comes_back), \
              patch("fwtool.time.sleep"):
             with self.assertRaises(TimeoutError):
-                fwtool.flash("/dev/fake", self.new, reboot_timeout=0.01)
+                fwtool.flash("/dev/fake", self.new, None, reboot_timeout=0.01)
+
+    def test_rejects_wrong_size_raw_bin_without_version(self):
+        app_ser, boot_ser = _serial_mock(), _serial_mock()
+        boot_ser.read.side_effect = _reader(_manifest_reply(self.old))
+
+        with patch("fwtool.serial.Serial", side_effect=[app_ser, boot_ser]):
+            with self.assertRaisesRegex(ValueError, "not a sealed"):
+                fwtool.flash("/dev/fake", b"\xAB" * 10, None, reboot_timeout=1.0)
 
 
 class FrameTest(unittest.TestCase):
@@ -336,15 +344,20 @@ class MainTest(unittest.TestCase):
         self.assertEqual(len(written), fwtool.APP_SIZE)
 
     def test_flash_seals_bin_with_version(self):
+        # Sealing itself now happens inside flash(), once the device's own
+        # geometry is known (test_rejects_wrong_size_raw_bin_without_version
+        # and friends in FlashTest cover that) -- main() just forwards the
+        # raw bytes and version through.
         handle = mock_open(read_data=b"\xAB" * 10)
         with patch("builtins.open", handle), \
              patch("fwtool.flash") as flash_fn, \
              patch("fwtool.usb_port.find_board_port", return_value=fwtool.DEFAULT_PORT), \
              patch("sys.argv", ["fwtool.py", "flash", "app.bin", "-v", "2"]):
             fwtool.main()
-        port, image = flash_fn.call_args[0]
+        port, bin_bytes, version = flash_fn.call_args[0]
         self.assertEqual(port, fwtool.DEFAULT_PORT)
-        self.assertEqual(image, fwtool.build_image(b"\xAB" * 10, version=2))
+        self.assertEqual(bin_bytes, b"\xAB" * 10)
+        self.assertEqual(version, 2)
 
     def test_flash_dash_p_overrides_autodetect(self):
         handle = mock_open(read_data=b"\xAB" * 10)
@@ -361,16 +374,9 @@ class MainTest(unittest.TestCase):
         handle = mock_open(read_data=image)
         with patch("builtins.open", handle), \
              patch("fwtool.flash") as flash_fn, \
-             patch("sys.argv", ["fwtool.py", "flash", "fanny_ota.img"]):
+             patch("sys.argv", ["fwtool.py", "flash", "fanny_ota.bin"]):
             fwtool.main()
         self.assertEqual(flash_fn.call_args[0][1], image)
-
-    def test_flash_rejects_wrong_size_file_without_version(self):
-        handle = mock_open(read_data=b"\xAB" * 10)
-        with patch("builtins.open", handle), \
-             patch("sys.argv", ["fwtool.py", "flash", "app.bin"]):
-            with self.assertRaisesRegex(ValueError, "not a sealed"):
-                fwtool.main()
 
     def test_flash_nak_propagates_from_main(self):
         # main() itself doesn't catch anything -- that's the __main__

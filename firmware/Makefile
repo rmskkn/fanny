@@ -16,13 +16,11 @@
 help:
 	@echo "make full_fw    build bootloader + app as one combined image:"
 	@echo "                build/fanny.bin -- boots on its own, no OTA step needed."
-	@echo "                Seals the app with APP_VERSION (default 0; override to set"
-	@echo "                the version a later real OTA update must roll forward from)"
 	@echo "make flash_fw   flash that image with OpenOCD + ST-Link"
 	@echo "make ota_fw     build bootloader.elf/.bin and fanny_app.elf/.bin (inits and builds"
 	@echo "                the libopencm3 submodule on first run)"
 	@echo "make flash_ota  update the app over USB via the bootloader (host/fwtool.py);"
-	@echo "                sends only changed pages. APP_VERSION=, PORT=, TRACE=file, VERBOSE=1"
+	@echo "                sends only changed pages. PORT=, TRACE=file, VERBOSE=1"
 	@echo "make test       host-side unit tests (native gcc)"
 	@echo "make analyze    clang static analyzer + cppcheck over every source this project"
 	@echo "                owns, cross-targeted at the real cpu/ABI. Needs clang-23"
@@ -124,7 +122,7 @@ $(OPENCM3_DIR)/lib/libopencm3_stm32f1.a:
 # the whole exchange to a file, VERBOSE=1 prints it on stdout.
 PORT ?= $(firstword $(wildcard /dev/serial/by-id/usb-DIY_STM32_PWM_Fan_Controller_*) /dev/ttyACM0)
 flash_ota: $(APP_TARGET).bin
-	python3 ../host/fwtool.py -p $(PORT) flash $< -v $(APP_VERSION) $(if $(TRACE),-t $(TRACE),$(if $(VERBOSE),-t))
+	python3 ../host/fwtool.py -p $(PORT) flash $< -v 0 $(if $(TRACE),-t $(TRACE),$(if $(VERBOSE),-t))
 
 # --- full_fw: bootloader + app combined into one flashable image, for
 # first-time flashing of a blank board over SWD. The bootloader image is
@@ -132,13 +130,12 @@ flash_ota: $(APP_TARGET).bin
 # at the offset it was linked for, then the sealed app binary is appended.
 # Sealed via fwtool.py's own build step, so fw_image_verify() passes and
 # a from-blank SWD flash boots on its own. ---
-APP_VERSION ?= 0
 
 $(BUILD)/bootloader_padded.bin: $(BOOT_TARGET).elf
 	$(OBJCOPY) -O binary --pad-to=0x08005000 --gap-fill=0xff $< $@
 
 $(BUILD)/fanny_app_sealed.bin: $(APP_TARGET).bin
-	python3 ../host/fwtool.py build $< -v $(APP_VERSION) -o $@
+	python3 ../host/fwtool.py build $< -o $@
 
 $(BUILD)/fanny.bin: $(BUILD)/bootloader_padded.bin $(BUILD)/fanny_app_sealed.bin
 	cat $(BUILD)/bootloader_padded.bin $(BUILD)/fanny_app_sealed.bin > $@
