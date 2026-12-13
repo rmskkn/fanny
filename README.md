@@ -393,8 +393,8 @@ python3 host/fanctl.py watch -i 2
 
 ### Setting one fan
 
-Use the fan number from 1 to 4 in place of `all`. Fan 1 is header J5 and fan
-4 is header J8.
+Use the fan number from 1 to 4 in place of `all`. Fan 1 is header J4 and fan
+4 is header J7.
 
 ```sh
 python3 host/fanctl.py set 1 50      # fan 1 to 50 %

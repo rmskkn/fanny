@@ -567,14 +567,6 @@
       },
       {
         "netclass": "Power",
-        "pattern": "VIN_12V"
-      },
-      {
-        "netclass": "Power",
-        "pattern": "FAN*_12V"
-      },
-      {
-        "netclass": "Power",
         "pattern": "GND"
       },
       {

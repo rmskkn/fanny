@@ -1965,7 +1965,7 @@
 		)
 		(instances
 			(project "fan_controller"
-				(path "/5b13d4ad-f99f-4321-a84d-d9396ddbdc11/b9f566f4-840c-48c0-996c-0aa700207dbd"
+				(path "/70b8c4ee-a575-5d0b-ad3b-d6e1fd85f7ba/b9f566f4-840c-48c0-996c-0aa700207dbd"
 					(reference "J2")
 					(unit 1)
 				)
@@ -2042,7 +2042,7 @@
 		)
 		(instances
 			(project "fan_controller"
-				(path "/5b13d4ad-f99f-4321-a84d-d9396ddbdc11/b9f566f4-840c-48c0-996c-0aa700207dbd"
+				(path "/70b8c4ee-a575-5d0b-ad3b-d6e1fd85f7ba/b9f566f4-840c-48c0-996c-0aa700207dbd"
 					(reference "#PWR032")
 					(unit 1)
 				)
@@ -2186,7 +2186,7 @@
 		)
 		(instances
 			(project "fan_controller"
-				(path "/5b13d4ad-f99f-4321-a84d-d9396ddbdc11/b9f566f4-840c-48c0-996c-0aa700207dbd"
+				(path "/70b8c4ee-a575-5d0b-ad3b-d6e1fd85f7ba/b9f566f4-840c-48c0-996c-0aa700207dbd"
 					(reference "J3")
 					(unit 1)
 				)
@@ -2263,7 +2263,7 @@
 		)
 		(instances
 			(project "fan_controller"
-				(path "/5b13d4ad-f99f-4321-a84d-d9396ddbdc11/b9f566f4-840c-48c0-996c-0aa700207dbd"
+				(path "/70b8c4ee-a575-5d0b-ad3b-d6e1fd85f7ba/b9f566f4-840c-48c0-996c-0aa700207dbd"
 					(reference "#PWR030")
 					(unit 1)
 				)
@@ -2340,7 +2340,7 @@
 		)
 		(instances
 			(project "fan_controller"
-				(path "/5b13d4ad-f99f-4321-a84d-d9396ddbdc11/b9f566f4-840c-48c0-996c-0aa700207dbd"
+				(path "/70b8c4ee-a575-5d0b-ad3b-d6e1fd85f7ba/b9f566f4-840c-48c0-996c-0aa700207dbd"
 					(reference "#PWR033")
 					(unit 1)
 				)
@@ -2417,7 +2417,7 @@
 		)
 		(instances
 			(project "fan_controller"
-				(path "/5b13d4ad-f99f-4321-a84d-d9396ddbdc11/b9f566f4-840c-48c0-996c-0aa700207dbd"
+				(path "/70b8c4ee-a575-5d0b-ad3b-d6e1fd85f7ba/b9f566f4-840c-48c0-996c-0aa700207dbd"
 					(reference "#FLG04")
 					(unit 1)
 				)
@@ -2494,7 +2494,7 @@
 		)
 		(instances
 			(project "fan_controller"
-				(path "/5b13d4ad-f99f-4321-a84d-d9396ddbdc11/b9f566f4-840c-48c0-996c-0aa700207dbd"
+				(path "/70b8c4ee-a575-5d0b-ad3b-d6e1fd85f7ba/b9f566f4-840c-48c0-996c-0aa700207dbd"
 					(reference "#PWR034")
 					(unit 1)
 				)
@@ -2571,7 +2571,7 @@
 		)
 		(instances
 			(project "fan_controller"
-				(path "/5b13d4ad-f99f-4321-a84d-d9396ddbdc11/b9f566f4-840c-48c0-996c-0aa700207dbd"
+				(path "/70b8c4ee-a575-5d0b-ad3b-d6e1fd85f7ba/b9f566f4-840c-48c0-996c-0aa700207dbd"
 					(reference "#PWR031")
 					(unit 1)
 				)
