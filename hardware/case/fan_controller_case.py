@@ -86,7 +86,7 @@ CORNER_R = 2.0
 
 # Cover
 TOP_CLEAR = POWER_IN_H - PCB_T  # PCB top to cover underside
-TOP_T = 2.5
+TOP_T = 1.5
 FIT = 0.15        # gap between cover lip and tray wall, per side
 LIP_T = 1.2
 LIP_H = 1.8       # stops 0.2 mm above the PCB top

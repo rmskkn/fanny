@@ -216,7 +216,7 @@ The full bill of materials is in [`hardware/bom.csv`](hardware/bom.csv).
 ![Case with the cover lifted](hardware/case/case_exploded.png)
 
 [`hardware/case/`](hardware/case/) holds a two-part printed case: a low tray
-and a cover. Both parts print without supports and weigh about 33 g together
+and a cover. Both parts print without supports and weigh about 27 g together
 in PLA.
 
 The PCB screws onto four standoffs in the tray with M2x6 self-tapping screws.
