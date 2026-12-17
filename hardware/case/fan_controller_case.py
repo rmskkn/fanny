@@ -11,7 +11,7 @@ cover: plate with a skirt that sits on the tray wall. A lip goes inside the
        and the cover skirt, instead of a hole in the top. The JST PH sensor
        inputs and the 12 V Mate-N-Lok input each get a plain rectangular
        window through the top plate, and a hole in the right wall leaves
-       the micro-B USB free.
+       the USB-C free.
 
 Build (headless): writes fan_controller_case.FCStd, the STEP files and the
 print-ready STL files next to this script.
@@ -26,7 +26,8 @@ Fasten: 4x M2x6 countersunk screws (DIN 965) from under the tray, through the
 PCB, with an M2 nut on the PCB top. Fit MH4 before plugging in the Blue Pill,
 because it sits under the module. The through-hole pins drop into blind
 pockets in the floor's inner face, so trim them to 1.5 mm or less under the
-PCB. The outer bottom stays closed except for 5 vent slots.
+PCB. The outer bottom stays closed except for 5 vent slots. A +-45 degree rib
+grid on the floor's inner face stiffens it and supports the PCB.
 
 Coordinates: X = KiCad x, Y = BOARD_H - KiCad y (KiCad Y points down), so the
 top view matches the PCB editor view. Rectangles below are KiCad footprint
@@ -76,6 +77,8 @@ VENT_C = (38.75, 39.5)  # vent slot group centre, KiCad x, y
 VENT_N, VENT_L, VENT_W, VENT_PITCH = 5, 70.0, 2.0, 5.0  # horizontal stadium vent slots
 WALL_ABOVE = 2.0  # wall height above PCB top surface
 LEDGE_W = 1.0     # edge support ledge under the PCB perimeter
+RIB_W = 0.8       # floor rib width, 2 perimeters with a 0.4 mm nozzle
+RIB_PITCH = 8.0   # floor rib spacing, ribs run at +-45 degrees like grid infill
 STANDOFF_D = 5.5
 SCREW_D = 2.4     # M2 clearance hole
 CSK_D = 4.0       # countersink for the DIN 965 M2 head (3.8 mm), 90 degrees
@@ -83,15 +86,15 @@ CORNER_R = 2.0
 
 # Cover
 TOP_CLEAR = POWER_IN_H - PCB_T  # PCB top to cover underside
-TOP_T = 1.1
+TOP_T = 2.5
 FIT = 0.15        # gap between cover lip and tray wall, per side
 LIP_T = 1.2
 LIP_H = 1.8       # stops 0.2 mm above the PCB top
 FAN_MARGIN = 1.5  # finger room around each fan header (16.5 mm pitch leaves 2.35 mm ribs)
-WIN_MARGIN = 0.5  # gap around the J1 body in its window
+WIN_MARGIN = 0.0  # gap around the J1 body in its window; 0 = window matches the measured 9 x 24 mm body
 MOLEX_CHAMFER = 2.0  # 45 degree chamfer on both left corners of the J1 body; verify against the real part
 USB_NOTCH_W = 9.0  # USB hole width (Y), rounded ends, measured
-USB_NOTCH_H = 3.0  # USB hole height, measured
+USB_NOTCH_H = 3.5  # USB hole height, measured 3.0 + 0.25 mm each side, centred on the receptacle
 FAN_CONN_H = 6.0  # right-angle fan header + cable clearance above the PCB top; verify against the real part
 
 LOGO_TEXT = "Fanny"
@@ -148,6 +151,24 @@ def fan_openings():
     return boxes
 
 
+def floor_ribs():
+    """Grid of ribs at +-45 degrees, like a slicer's grid infill, from the
+    floor top up to the PCB underside. Stiffens the thin floor and carries
+    the PCB between the standoffs. Pin pockets and vents are cut through
+    the ribs later, so they stay open."""
+    cx, cy = BOARD_W / 2, BOARD_H / 2
+    span = BOARD_W + BOARD_H  # longer than the diagonal, so every rib crosses the whole floor
+    ribs = []
+    for angle in (45, -45):
+        for i in range(int(span / RIB_PITCH) + 1):
+            off = (i - int(span / RIB_PITCH) / 2) * RIB_PITCH
+            r = Part.makeBox(2 * span, RIB_W, STANDOFF_H, V(cx - span, cy + off - RIB_W / 2, FLOOR_T))
+            r.rotate(V(cx, cy, 0), V(0, 0, 1), angle)
+            ribs.append(r)
+    clip = Part.makeBox(IN_W, IN_H, STANDOFF_H, V(-CLEARANCE, -CLEARANCE, FLOOR_T))
+    return fuse(ribs).common(clip)
+
+
 def tray():
     o = -CLEARANCE - WALL
     out_w, out_h = IN_W + 2 * WALL, IN_H + 2 * WALL
@@ -159,7 +180,7 @@ def tray():
         Part.makeBox(BOARD_W - 2 * LEDGE_W, BOARD_H - 2 * LEDGE_W, PCB_Z + 2,
                      V(LEDGE_W, LEDGE_W, -1)))
 
-    parts = [floor, walls, ledge]
+    parts = [floor, walls, ledge, floor_ribs()]
     cuts = []
     for hx, hy in HOLES:
         parts.append(Part.makeCylinder(STANDOFF_D / 2, PCB_Z, V(hx, hy, 0)))
@@ -197,7 +218,9 @@ def molex_window():
     outline = Part.makePolygon([
         V(x0 + c, y0, 0), V(x1, y0, 0), V(x1, y1, 0), V(x0 + c, y1, 0),
         V(x0, y1 - c, 0), V(x0, y0 + c, 0), V(x0 + c, y0, 0)])
-    face = Part.Face(outline).makeOffset2D(WIN_MARGIN, 2)  # join 2: keep the corners sharp
+    face = Part.Face(outline)
+    if WIN_MARGIN:
+        face = face.makeOffset2D(WIN_MARGIN, 2)  # join 2: keep the corners sharp
     face.translate(V(0, 0, COVER_Z - TOP_T - 1))
     rim = Part.makeBox(BOARD_W - 1, BOARD_H - 1, COVER_Z + 2, V(0.5, 0.5, -1))
     return face.extrude(V(0, 0, TOP_T + 2)).common(rim)

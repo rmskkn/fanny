@@ -97,7 +97,7 @@ flowchart TB
     end
 
     subgraph USB3V3["USB / 3V3"]
-        USB["USB via Blue Pill microB"] --> P5V["+5V"] --> LDO["Blue Pill LDO"] --> V33["+3V3"] --> FB1["FB1"] --> V33A["+3V3A"]
+        USB["USB via Blue Pill USB-C"] --> P5V["+5V"] --> LDO["Blue Pill LDO"] --> V33["+3V3"] --> FB1["FB1"] --> V33A["+3V3A"]
         U1 --> V33
     end
 
@@ -203,7 +203,7 @@ before trusting the curve.
   3.3 V onto the 12 V bus through U1.
 - **12 V monitoring:** a 10 kΩ/3.3 kΩ divider into PB0. Full scale lands near
   13.3 V, so a supply above that reads as 13.3 V.
-- **USB:** the micro-B connector of the Blue Pill and nothing else. The
+- **USB:** the USB-C connector of the Blue Pill and nothing else. The
   carrier has no USB connector or header or ESD protection of its own. The
   firmware pulls D+ low for 10 ms at boot to force the host to re-enumerate.
 
