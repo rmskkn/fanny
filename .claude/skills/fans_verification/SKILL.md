@@ -46,7 +46,7 @@ The board's CDC port can renumber after a flash/reset (observed: moved from
 and use whichever port now answers:
 
 ```bash
-python3 host/fanctl.py -p /dev/ttyACM<N> get
+.venv/bin/python3 host/fanctl.py -p /dev/ttyACM<N> get
 ```
 
 If `get` times out, the port you picked is stale — try the other one before
@@ -58,18 +58,18 @@ For the channel(s) in question, sweep duty with a settle wait before each
 read:
 
 ```bash
-python3 host/fanctl.py -p /dev/ttyACM<N> set <ch> 100
+.venv/bin/python3 host/fanctl.py -p /dev/ttyACM<N> set <ch> 100
 sleep 3
-python3 host/fanctl.py -p /dev/ttyACM<N> get
-python3 host/fanctl.py -p /dev/ttyACM<N> set <ch> 50
+.venv/bin/python3 host/fanctl.py -p /dev/ttyACM<N> get
+.venv/bin/python3 host/fanctl.py -p /dev/ttyACM<N> set <ch> 50
 sleep 3
-python3 host/fanctl.py -p /dev/ttyACM<N> get
-python3 host/fanctl.py -p /dev/ttyACM<N> set <ch> 20
+.venv/bin/python3 host/fanctl.py -p /dev/ttyACM<N> get
+.venv/bin/python3 host/fanctl.py -p /dev/ttyACM<N> set <ch> 20
 sleep 3
-python3 host/fanctl.py -p /dev/ttyACM<N> get
-python3 host/fanctl.py -p /dev/ttyACM<N> set <ch> 100
+.venv/bin/python3 host/fanctl.py -p /dev/ttyACM<N> get
+.venv/bin/python3 host/fanctl.py -p /dev/ttyACM<N> set <ch> 100
 sleep 4
-python3 host/fanctl.py -p /dev/ttyACM<N> get
+.venv/bin/python3 host/fanctl.py -p /dev/ttyACM<N> get
 ```
 
 The sleep matters: a `get` taken immediately after a `set` reads the fan
@@ -105,12 +105,12 @@ for 2 s first, per `firmware/App/fan.c`) and the stall/no-stall boundary
 actually live, so a coarse sweep can miss it.
 
 ```bash
-python3 host/fanctl.py -p /dev/ttyACM<N> set <ch> 0
+.venv/bin/python3 host/fanctl.py -p /dev/ttyACM<N> set <ch> 0
 sleep 2
 for duty in 1 5 10 15 20 25 30 35 40 45 50; do
-    python3 host/fanctl.py -p /dev/ttyACM<N> set <ch> "$duty"
+    .venv/bin/python3 host/fanctl.py -p /dev/ttyACM<N> set <ch> "$duty"
     sleep 2
-    python3 host/fanctl.py -p /dev/ttyACM<N> get | grep "^fan $ch "
+    .venv/bin/python3 host/fanctl.py -p /dev/ttyACM<N> get | grep "^fan $ch "
 done
 ```
 

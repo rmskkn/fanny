@@ -7,7 +7,7 @@ import sys
 
 import pcbnew
 
-BOARD = os.path.join(os.path.dirname(__file__), "../../../../hardware/kicad/fan_controller.kicad_pcb")
+BOARD = os.path.join(os.path.dirname(os.path.realpath(__file__)), "../../../../hardware/kicad/fan_controller.kicad_pcb")
 
 
 def box(b):

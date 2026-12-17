@@ -32,7 +32,7 @@ needs to load the polygon data to know where a block starts and ends.
 2. **Run the script** against the `.kicad_pcb` file, naming the net(s) whose
    zone(s) should go:
    ```bash
-   python3 scripts/strip_kicad_zone.py <path/to/board.kicad_pcb> --net GND
+   .venv/bin/python3 .skills/kicad-strip-zone/scripts/strip_kicad_zone.py <path/to/board.kicad_pcb> --net GND
    ```
    This defaults to a dry run — it lists the matching zone block(s) by line
    range and net, and changes nothing. Confirm the match looks right (right
@@ -59,7 +59,7 @@ needs to load the polygon data to know where a block starts and ends.
 
 `--net` can be repeated to strip several nets in one pass:
 ```bash
-python3 scripts/strip_kicad_zone.py board.kicad_pcb --net GND --net +12V --apply
+.venv/bin/python3 .skills/kicad-strip-zone/scripts/strip_kicad_zone.py board.kicad_pcb --net GND --net +12V --apply
 ```
 A single `--apply` run handles however many matching blocks there are (e.g.
 one zone on `F.Cu` and one on `B.Cu` for the same net) — the script reports

@@ -230,7 +230,7 @@ had ever existed in this project.
 
 - For any change to the printed case in `hardware/case/`, and for any use
   of FreeCAD or the `freecad` MCP server, read and follow the `freecad`
-  skill (`.claude/skills/freecad/SKILL.md`). It reads
+  skill (`.skills/freecad/SKILL.md`). It reads
   connector positions from the PCB, rebuilds the case headless, and reloads
   the one FreeCAD window kept open for the session (user, 2026-11-22). It
   also covers the server/addon version match and how to restart FreeCAD.
@@ -244,6 +244,33 @@ had ever existed in this project.
   `git stash push --keep-index`, run both, then `git stash pop`. If either
   fails, stop and report the failure. Don't commit around it. Commit
   `eea2db0` broke CI because `make test` never ran before it went in.
+
+- Run every project Python command with the repo-local venv `.venv/`
+  (user, 2026-12-17). The agent's own `python3`, first on PATH, has no
+  pyserial, so `make test` fails with `No module named 'serial'` under it.
+  Run every command below from the repo root.
+  Create the venv if it is missing:
+  ```sh
+  uv venv .venv && uv pip install --python .venv/bin/python -r host/requirements.txt
+  ```
+  Build and test (`host/Makefile` calls `python3` from PATH):
+  ```sh
+  . .venv/bin/activate && make && make test
+  ```
+  Host tools and repo scripts:
+  ```sh
+  .venv/bin/python3 host/fanctl.py -p /dev/ttyACM<N> get
+  .venv/bin/python3 host/fancontrold.py ...
+  .venv/bin/python3 host/fwtool.py ...
+  .venv/bin/python3 hardware/scripts/dk_search.py specs.json [--qty N] [--limit N]
+  .venv/bin/python3 .skills/kicad-strip-zone/scripts/strip_kicad_zone.py <board>.kicad_pcb --net GND
+  .venv/bin/python3 - <<'EOF'   # inline snippets
+  ```
+  Three exceptions use other interpreters. Scripts that `import pcbnew`
+  (`.skills/freecad/scripts/pcb_boxes.py`) run with
+  `/usr/bin/python3`, because only the system Python has KiCad's module.
+  The case build runs with `freecadcmd`, which has its own interpreter.
+  The `pcb_route` skill's KiCadRoutingTools keeps its `PYTHONPATH` setup.
 
 - Don't commit `.md` files (summaries, notes, plans, design docs) unless the
   user asks to commit that file. `README.md` is the one exception and goes in
@@ -284,7 +311,7 @@ had ever existed in this project.
   (user, 2026-11-15).
 
   ```
-  python3 hardware/scripts/dk_search.py specs.json [--qty N] [--limit N]
+  .venv/bin/python3 hardware/scripts/dk_search.py specs.json [--qty N] [--limit N]
   ```
 
 - **SPICE/LTspice models go in `hardware/scratchpad/ltspice/`** — commit the `.cir`

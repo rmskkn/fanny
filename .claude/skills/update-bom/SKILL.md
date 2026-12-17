@@ -18,7 +18,7 @@ the grouping and wipe the Notes.
 1. Diff schematic references against `bom.csv` references:
 
    ```bash
-   python3 - <<'EOF'
+   .venv/bin/python3 - <<'EOF'
    import re, csv
    sch = open("hardware/kicad/fan_controller.kicad_sch").read()
    refs = set(re.findall(r'\(property "Reference" "([^"]+)"', sch))
