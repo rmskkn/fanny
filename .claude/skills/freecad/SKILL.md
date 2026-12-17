@@ -1,5 +1,5 @@
 ---
-name: freecad-case
+name: freecad
 description: Edit, rebuild and render the 3D-printed fan controller case (hardware/case/fan_controller_case.py) with FreeCAD. Use whenever the user asks to change the case, tray or cover, move or resize a window, hole, slot, notch or vent, change case height, screws, standoffs or floor, add a logo or text, refit the case after a PCB change (connector moved, part swapped), regenerate the case STL/STEP files or the case_assembled/case_exploded PNGs, or mentions FreeCAD at all, even if they don't say "case".
 ---
 
@@ -24,9 +24,12 @@ supports).
 Read positions from the board, never from memory or old constants:
 
 ```bash
-python3 .claude/skills/freecad-case/scripts/pcb_boxes.py            # all J/MH refs
-python3 .claude/skills/freecad-case/scripts/pcb_boxes.py J8 J9 J10  # chosen refs
+/usr/bin/python3 .claude/skills/freecad/scripts/pcb_boxes.py            # all J/MH refs
+/usr/bin/python3 .claude/skills/freecad/scripts/pcb_boxes.py J8 J9 J10  # chosen refs
 ```
+
+Use the system interpreter. A venv `python3` earlier on PATH has no
+`pcbnew` and fails with `ModuleNotFoundError`.
 
 It prints each footprint's bounding box and, for through-hole parts, the
 pad-row bounding box (what `PIN_ROWS` needs). Paste the numbers into the
@@ -60,6 +63,16 @@ and loses state.
    ```bash
    cd hardware/case && (setsid freecad fan_controller_case.FCStd >/dev/null 2>&1 &)
    ```
+   The `freecad` MCP server (`uvx freecad-mcp==<version>`) and the
+   `FreeCADMCP` addon in `~/.local/share/FreeCAD/v1-1/Mod` must come from
+   the same release. On a mismatch, `get_rpc_status` warns "FreeCAD addon
+   X (protocol N) does not match freecad-mcp Y". After you bump the server
+   version, copy `addon/FreeCADMCP` from the matching
+   `neka-nat/freecad-mcp` release tag into that Mod directory, then
+   restart FreeCAD.
+   To stop FreeCAD, kill its PID from `pgrep -a freecad`. Do not use
+   `pkill -f <pattern>`: the pattern also matches the shell that runs it,
+   so the command kills itself.
 2. After each edit, rebuild headless. It prints each part's volume and raises
    if a part is not one valid solid, so read that output:
    ```bash
@@ -72,7 +85,7 @@ and loses state.
    `case_exploded.png`, and leaves the requested view:
    ```python
    VIEW = "Top"  # Isometric, Top, Bottom, Right, Front ...
-   exec(open("/home/roman/projects/fanny/.claude/skills/freecad-case/scripts/refresh_view.py").read())
+   exec(open("/home/roman/projects/fanny/.claude/skills/freecad/scripts/refresh_view.py").read())
    ```
    Pick the view that shows the change: Top for cover windows and the logo,
    Bottom for the floor (the script hides the PCB there), Right for the USB
