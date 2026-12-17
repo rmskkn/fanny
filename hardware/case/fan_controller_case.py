@@ -54,12 +54,12 @@ FAN_HEADERS = [  # J4..J7, Molex 47053-1000
 JST_INPUTS = [  # J10, J11, J8, J9, JST B2B-PH-K
     (11.51, 52.73, 18.46, 58.27), (27.35, 52.73, 34.30, 58.27),
     (43.18, 52.73, 50.13, 58.27), (61.51, 52.73, 68.46, 58.27)]
-POWER_IN = (4.0, 0.8, 13.0, 24.8)  # J1 Mate-N-Lok body, measured 9 x 24 mm, centred on its footprint
+POWER_IN = (4.0, 1.8, 13.0, 25.8)  # J1 Mate-N-Lok body, measured 9 x 24 mm, centred on its footprint
 POWER_IN_H = 12.0                  # J1 top above the PCB underside, measured, the tallest part
 USB_Y = 13.84                      # Blue Pill centre line, KiCad y
 USB_Z0, USB_Z1 = 5.0, 9.0          # USB receptacle bottom and top edge above the PCB underside, measured
 PIN_ROWS = [  # through-hole pad bounding boxes: J1, J2, J3, J4..J7, J10, J11, J8, J9
-    (7.25, 3.93, 9.75, 21.67), (25.89, 23.15, 75.85, 24.85), (25.89, 2.83, 75.85, 4.53),
+    (7.25, 4.93, 9.75, 22.67), (25.89, 23.15, 75.85, 24.85), (25.89, 2.83, 75.85, 4.53),
     (9.63, 61.48, 18.98, 63.52), (25.55, 61.48, 34.91, 63.52),
     (42.13, 61.48, 51.48, 63.52), (59.13, 61.48, 68.48, 63.52),
     (13.39, 54.08, 16.59, 55.83), (29.22, 54.08, 32.42, 55.83),

@@ -24571,7 +24571,7 @@
 	(footprint "fanctl:ConnHeader_MateNLok_1x04_P5.08mm_Vertical"
 		(layer "F.Cu")
 		(uuid "e934136f-cf0e-449e-8adb-2f99e4580431")
-		(at 8.5 5.1816 -90)
+		(at 8.5 6.18 -90)
 		(descr "TE Connectivity 350424-1, 4-circuit Mate-N-Lok PCB pin header, 0.200in (5.08mm) pitch, shrouded/polarized, 12A/250VAC per pin")
 		(tags "connector power header mate-n-lok TE 350424")
 		(property "Reference" "J1"
@@ -25468,7 +25468,7 @@
 		(descr "Fuse SMD 1812 (4532 Metric), square (rectangular) end terminal, IPC-7351 nominal, (Body size source: https://www.nikhef.nl/pub/departments/mt/projects/detectorR_D/dtddice/ERJ2G.pdf)")
 		(tags "fuse")
 		(property "Reference" "F1"
-			(at 0 -2.65 0)
+			(at 0 -0.0016 0)
 			(layer "F.SilkS")
 			(uuid "484092e5-5f58-4300-89b7-a33891648f6d")
 			(effects
@@ -29189,6 +29189,14 @@
 		(uuid "1db824fe-99b6-45ea-b204-dec8758edd20")
 	)
 	(segment
+		(start 9.46 11.26)
+		(end 8.5 11.26)
+		(width 0.3)
+		(layer "B.Cu")
+		(net "GND")
+		(uuid "232948e9-75da-4fe2-984f-efd9bc495c60")
+	)
+	(segment
 		(start 70.6 39.2)
 		(end 69.9 38.5)
 		(width 0.3)
@@ -29251,6 +29259,14 @@
 		(layer "B.Cu")
 		(net "GND")
 		(uuid "32fa047e-5c89-42c4-8879-84be56568f0a")
+	)
+	(segment
+		(start 12.9 14.7)
+		(end 9.46 11.26)
+		(width 0.3)
+		(layer "B.Cu")
+		(net "GND")
+		(uuid "3725ef14-3c70-47df-8ee0-52ea3cb45ed8")
 	)
 	(segment
 		(start 25.675 29.275)
@@ -29555,14 +29571,6 @@
 		(layer "B.Cu")
 		(net "GND")
 		(uuid "92013f76-c859-42b8-a673-9029bc42256d")
-	)
-	(segment
-		(start 12.9 14.7)
-		(end 8.5 10.3)
-		(width 0.3)
-		(layer "B.Cu")
-		(net "GND")
-		(uuid "9235de89-8c9c-480a-9415-e42eb16a7f81")
 	)
 	(segment
 		(start 44.2 36.8)
@@ -30167,20 +30175,20 @@
 		(uuid "28b9ddf1-8550-4d41-a964-d397c285e55d")
 	)
 	(segment
+		(start 5.7 14.3)
+		(end 3.1 16.9)
+		(width 0.25)
+		(layer "F.Cu")
+		(net "+3V3A")
+		(uuid "3bb1f01a-dca8-4f54-9ba6-39d8d98428f7")
+	)
+	(segment
 		(start 47.8 11.3)
 		(end 48.4 11.3)
 		(width 0.25)
 		(layer "F.Cu")
 		(net "+3V3A")
 		(uuid "422a4421-4716-4e8f-a535-4c0e28ee22a7")
-	)
-	(segment
-		(start 6.3 13.7)
-		(end 13.4 13.7)
-		(width 0.25)
-		(layer "F.Cu")
-		(net "+3V3A")
-		(uuid "454f25eb-2725-4646-96eb-e082caf654a4")
 	)
 	(segment
 		(start 61 21.9)
@@ -30205,14 +30213,6 @@
 		(layer "F.Cu")
 		(net "+3V3A")
 		(uuid "655ceb22-4cae-4fe9-861c-2f30adf50a2c")
-	)
-	(segment
-		(start 3.1 16.9)
-		(end 6.3 13.7)
-		(width 0.25)
-		(layer "F.Cu")
-		(net "+3V3A")
-		(uuid "6a8213a1-217a-413c-9cea-2fd2cb1264b8")
 	)
 	(segment
 		(start 73.25 46.25)
@@ -30263,6 +30263,14 @@
 		(uuid "9348bce4-961a-4f63-85d6-8462e324175b")
 	)
 	(segment
+		(start 12.8 14.3)
+		(end 5.7 14.3)
+		(width 0.25)
+		(layer "F.Cu")
+		(net "+3V3A")
+		(uuid "9351de16-5f6a-4dd8-904d-c9c070f4c512")
+	)
+	(segment
 		(start 12.365323 48.140323)
 		(end 12 47.775)
 		(width 0.25)
@@ -30287,14 +30295,6 @@
 		(uuid "9c462e7c-94f2-414a-bf5a-bbd6da4ed4e1")
 	)
 	(segment
-		(start 13.4 13.7)
-		(end 15.2 11.9)
-		(width 0.25)
-		(layer "F.Cu")
-		(net "+3V3A")
-		(uuid "aaec5dac-7897-42a7-96e5-de3c0be3add2")
-	)
-	(segment
 		(start 63.8 34.5)
 		(end 63.8 35.1)
 		(width 0.25)
@@ -30309,6 +30309,14 @@
 		(layer "F.Cu")
 		(net "+3V3A")
 		(uuid "bf4bb0dc-4102-4307-acc4-8e53a539339f")
+	)
+	(segment
+		(start 15.2 11.9)
+		(end 12.8 14.3)
+		(width 0.25)
+		(layer "F.Cu")
+		(net "+3V3A")
+		(uuid "c07b7a66-ed26-4343-9f2f-d16a4ca90347")
 	)
 	(segment
 		(start 6.5 48)
@@ -36591,12 +36599,12 @@
 		(uuid "74c6ce35-3d1e-4e8a-9d0e-3c346185c711")
 	)
 	(segment
-		(start 4.3 9.4)
-		(end 8.5 5.2)
+		(start 7.52 6.18)
+		(end 8.5 6.18)
 		(width 0.3)
 		(layer "F.Cu")
 		(net "/Power/VIN_12V")
-		(uuid "8ff7d446-1387-42ed-9378-ec5fdd922d2a")
+		(uuid "8169749c-5c0b-4855-b68f-5e71da64ba50")
 	)
 	(segment
 		(start 9.5 30.3)
@@ -36621,6 +36629,14 @@
 		(layer "F.Cu")
 		(net "/Power/VIN_12V")
 		(uuid "b8b0d181-bd14-4507-aa5e-ff765b7820ec")
+	)
+	(segment
+		(start 4.3 9.4)
+		(end 7.52 6.18)
+		(width 0.3)
+		(layer "F.Cu")
+		(net "/Power/VIN_12V")
+		(uuid "de749e00-d325-42ba-8941-b6f47ebfb0d1")
 	)
 	(segment
 		(start 8 39.5)
@@ -37451,12 +37467,20 @@
 		(uuid "0f19d6ff-777c-47eb-b3ce-43f36edd7fcc")
 	)
 	(segment
-		(start 6 12)
-		(end 2.4 15.6)
+		(start 12.6 13.1)
+		(end 4.9 13.1)
 		(width 0.3)
 		(layer "F.Cu")
 		(net "/Fan4/FAN_12V")
-		(uuid "19b60f04-e715-4978-9036-31973db1b120")
+		(uuid "23e53458-ea8e-4f53-a06a-aed76a282da1")
+	)
+	(segment
+		(start 14.85 10.85)
+		(end 12.6 13.1)
+		(width 0.3)
+		(layer "F.Cu")
+		(net "/Fan4/FAN_12V")
+		(uuid "4792d0a0-1a33-4eba-9d43-d6ebdf434415")
 	)
 	(segment
 		(start 62.4 64.6)
@@ -37539,20 +37563,12 @@
 		(uuid "b98b79e2-eed9-4701-bf14-fa2e194c3e9f")
 	)
 	(segment
-		(start 13.7 12)
-		(end 6 12)
+		(start 4.9 13.1)
+		(end 2.4 15.6)
 		(width 0.3)
 		(layer "F.Cu")
 		(net "/Fan4/FAN_12V")
-		(uuid "d9b39495-64a2-4dbc-b7ca-fdb63d4d39e7")
-	)
-	(segment
-		(start 14.85 10.85)
-		(end 13.7 12)
-		(width 0.3)
-		(layer "F.Cu")
-		(net "/Fan4/FAN_12V")
-		(uuid "ee838193-0d2a-40fd-a285-571ca8afb402")
+		(uuid "bf1258aa-ece6-4b0b-ae34-fc2cb389e087")
 	)
 	(segment
 		(start 62.2 64.8)
@@ -39825,6 +39841,22 @@
 		(uuid "01679adc-1c6d-4e31-8646-cf2f0bae01be")
 	)
 	(segment
+		(start 10.6 21.9)
+		(end 8.5 24)
+		(width 0.25)
+		(layer "F.Cu")
+		(net "/Analog/AIN4")
+		(uuid "01f75289-51c6-4a6b-9d65-e559617e0935")
+	)
+	(segment
+		(start 8.5 24)
+		(end 6.5 24)
+		(width 0.25)
+		(layer "F.Cu")
+		(net "/Analog/AIN4")
+		(uuid "1559bcf1-f07b-4b1c-bbb4-3f79c32d5a05")
+	)
+	(segment
 		(start 22 11.8)
 		(end 20.2 11.8)
 		(width 0.25)
@@ -39850,11 +39882,11 @@
 	)
 	(segment
 		(start 10.6 18.4)
-		(end 10.6 21.4)
+		(end 10.6 21.9)
 		(width 0.25)
 		(layer "F.Cu")
 		(net "/Analog/AIN4")
-		(uuid "a4382f27-0bc9-45eb-bdc4-150e35640471")
+		(uuid "848f064a-6047-4889-a1c9-fabf31b37eaa")
 	)
 	(segment
 		(start 44.8 16.8)
@@ -39881,14 +39913,6 @@
 		(uuid "c4fdf683-f942-43e9-ae7b-be26139aab6d")
 	)
 	(segment
-		(start 10.6 21.4)
-		(end 8 24)
-		(width 0.25)
-		(layer "F.Cu")
-		(net "/Analog/AIN4")
-		(uuid "c6cfd293-8e0d-451a-a58e-86d87daea7f8")
-	)
-	(segment
 		(start 7.3 34.55)
 		(end 10.2 37.45)
 		(width 0.25)
@@ -39903,14 +39927,6 @@
 		(layer "F.Cu")
 		(net "/Analog/AIN4")
 		(uuid "ce001cb0-e0fa-4121-94ba-3541c6680d4c")
-	)
-	(segment
-		(start 8 24)
-		(end 6.5 24)
-		(width 0.25)
-		(layer "F.Cu")
-		(net "/Analog/AIN4")
-		(uuid "d082a77c-2583-4d3a-8d04-e37cb49169ca")
 	)
 	(segment
 		(start 24.6 40.6)
