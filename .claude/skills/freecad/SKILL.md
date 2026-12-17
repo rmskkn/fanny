@@ -24,8 +24,8 @@ supports).
 Read positions from the board, never from memory or old constants:
 
 ```bash
-/usr/bin/python3 .skills/freecad/scripts/pcb_boxes.py            # all J/MH refs
-/usr/bin/python3 .skills/freecad/scripts/pcb_boxes.py J8 J9 J10  # chosen refs
+/usr/bin/python3 .agents/skills/freecad/scripts/pcb_boxes.py            # all J/MH refs
+/usr/bin/python3 .agents/skills/freecad/scripts/pcb_boxes.py J8 J9 J10  # chosen refs
 ```
 
 Use the system interpreter. A venv `python3` earlier on PATH has no
@@ -89,7 +89,7 @@ and loses state.
    import os
    VIEW = "Top"  # Isometric, Top, Bottom, Right, Front ...
    root = os.path.join(os.path.dirname(App.getDocument("fan_controller_case").FileName), "../..")
-   exec(open(os.path.join(root, ".skills/freecad/scripts/refresh_view.py")).read())
+   exec(open(os.path.join(root, ".agents/skills/freecad/scripts/refresh_view.py")).read())
    ```
    Pick the view that shows the change: Top for cover windows and the logo,
    Bottom for the floor (the script hides the PCB there), Right for the USB

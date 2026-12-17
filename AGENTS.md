@@ -230,12 +230,14 @@ had ever existed in this project.
 
 - For any change to the printed case in `hardware/case/`, and for any use
   of FreeCAD or the `freecad` MCP server, read and follow the `freecad`
-  skill (`.skills/freecad/SKILL.md`). It reads
+  skill (`.agents/skills/freecad/SKILL.md`). It reads
   connector positions from the PCB, rebuilds the case headless, and reloads
   the one FreeCAD window kept open for the session (user, 2026-11-22). It
   also covers the server/addon version match and how to restart FreeCAD.
   Hermes does not index `.claude/skills`, so open the file with `read_file`
-  instead of `skill_view`.
+  instead of `skill_view` unless this repo is trusted
+  (`hermes skills trust`); then Hermes indexes `.agents/skills`, a link to
+  `.claude/skills`, at session start.
 
 - Before every commit, run `make` and `make test` from the repo root, even
   when the commit touches only hardware or docs (user, 2026-11-14). Both
@@ -263,11 +265,11 @@ had ever existed in this project.
   .venv/bin/python3 host/fancontrold.py ...
   .venv/bin/python3 host/fwtool.py ...
   .venv/bin/python3 hardware/scripts/dk_search.py specs.json [--qty N] [--limit N]
-  .venv/bin/python3 .skills/kicad-strip-zone/scripts/strip_kicad_zone.py <board>.kicad_pcb --net GND
+  .venv/bin/python3 .agents/skills/kicad-strip-zone/scripts/strip_kicad_zone.py <board>.kicad_pcb --net GND
   .venv/bin/python3 - <<'EOF'   # inline snippets
   ```
   Three exceptions use other interpreters. Scripts that `import pcbnew`
-  (`.skills/freecad/scripts/pcb_boxes.py`) run with
+  (`.agents/skills/freecad/scripts/pcb_boxes.py`) run with
   `/usr/bin/python3`, because only the system Python has KiCad's module.
   The case build runs with `freecadcmd`, which has its own interpreter.
   The `pcb_route` skill's KiCadRoutingTools keeps its `PYTHONPATH` setup.
