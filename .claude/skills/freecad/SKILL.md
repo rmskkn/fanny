@@ -58,11 +58,25 @@ Keep one FreeCAD GUI open for the whole session and drive it through the
 `freecad` MCP server (RPC on 127.0.0.1:9875). Relaunching per change is slow
 and loses state.
 
-1. If `mcp__freecad__get_rpc_status` errors, start one instance in the
-   background and wait for the port:
+1. When about to use any `freecad` MCP tool, first check that a GUI is
+   available:
    ```bash
-   cd hardware/case && (setsid freecad fan_controller_case.FCStd >/dev/null 2>&1 &)
+   loginctl list-sessions --no-legend          # need a seat0 session, ACTIVE yes
+   DISPLAY=:0 xdpyinfo >/dev/null && echo X ok
+   pgrep -a freecad; ss -ltn | grep 9875       # GUI running, RPC port open
    ```
+   When no seat0 session is active or `xdpyinfo` fails, stop and tell the
+   user: there is no display to drive. Use only the headless rebuild.
+   When the display is up but FreeCAD or port 9875 is missing, start one
+   instance in the background and wait for the port:
+   ```bash
+   cd hardware/case && (DISPLAY=:0 setsid freecad fan_controller_case.FCStd >/dev/null 2>&1 &)
+   ```
+   When launching the FreeCAD GUI, always set `DISPLAY=:0`. The agent shell
+   has none, so FreeCAD dumps core ("no Qt platform plugin could be
+   initialized") and the RPC port never opens.
+   When `get_rpc_status` says "Connection refused", FreeCAD is not running.
+   Launch it; the addon version is not the cause.
    The `freecad` MCP server (`uvx freecad-mcp==<version>`) and the
    `FreeCADMCP` addon in `~/.local/share/FreeCAD/v1-1/Mod` must come from
    the same release. On a mismatch, `get_rpc_status` warns "FreeCAD addon

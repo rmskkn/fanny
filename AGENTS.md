@@ -228,12 +228,22 @@ had ever existed in this project.
   tools, or forming a plan — reinforces the project `CLAUDE.md` "Skills
   first" rule (user, 2026-11-15).
 
+- When creating or editing any skill, follow Anthropic's skill-creator
+  skill (`~/.agents/skills/skill-creator`, from `anthropics/skills`), run
+  its `scripts/quick_validate.py`, and write each rule short, as "When X,
+  do Y" (user, 2026-12-17).
+
 - For any change to the printed case in `hardware/case/`, and for any use
   of FreeCAD or the `freecad` MCP server, read and follow the `freecad`
   skill (`.agents/skills/freecad/SKILL.md`). It reads
   connector positions from the PCB, rebuilds the case headless, and reloads
   the one FreeCAD window kept open for the session (user, 2026-11-22). It
   also covers the server/addon version match and how to restart FreeCAD.
+  When launching the FreeCAD GUI, always set `DISPLAY=:0` (user,
+  2026-12-17).
+  When about to use the `freecad` MCP server, first check for an active
+  seat0 session, a live `:0` display and a running FreeCAD on port 9875
+  (commands in the skill) (user, 2026-12-17).
   Hermes does not index `.claude/skills`, so open the file with `read_file`
   instead of `skill_view` unless this repo is trusted
   (`hermes skills trust`); then Hermes indexes `.agents/skills`, a link to
