@@ -89,6 +89,34 @@ python3 py_router/route.py \
   bad segment on that net can't be fixed in isolation (see Step 4) — but
   it's a real full-net reroute, not a local patch. Preview it first.
 
+### Width floor and neck-down knobs
+
+- When KRT leaves diamond-shaped width ladders (0.15→0.6→0.15 in 0.09 mm
+  steps) on a power net, add `--neckdown-taper-length 0`. The ladder is the
+  neck-down taper fitting a short wide stretch between two necks.
+- When a power net must not neck below the 0.25 mm policy floor, copy the
+  `.kicad_pro` next to the scratch board, set `min_track_width` to 0.25
+  there only, and run `--escalation board`. KRT reads its floor from the
+  sibling project; the live project keeps its rules.
+- When tempted by `--escalation off` on a 0.6 mm power net, don't use it.
+  It holds 0.6 mm exactly outside a 2 mm pad entry and refuses the 0.3 mm
+  fallback, so the gate rejects the run.
+- When the gate rejects only for a few pads, rerun with
+  `KICAD_IMPROVEMENT_GATE=0` to the scratch file, then hand-finish those
+  pads (Step 4) and compare DRC against the live baseline.
+- When power nets need a higher width floor than signals, route in two
+  stages: `--undo --nets '*'`, then power nets with the 0.25 floor
+  project, then signals (`'*'` minus power) with the live 0.127 project.
+  KRT has no per-net floor.
+- When power tracks hug the MCU pin ring in stage 1, add `--keep-away
+  'POWER,...:*,!POWER,...:2.0' --keep-away-cost 5.0` with explicit net
+  names. `class=PowerWide` misses nets matched by regex-escaped patterns.
+- When open nets stay after a full reroute, run net orders `mps` and
+  `inside_out` in parallel and keep the better one.
+- When waiting on parallel runs, use `wait` on the PIDs, not a
+  `while pgrep -f <file>` loop: `pgrep -f` matches the loop's own shell
+  command line, so the loop never ends.
+
 ## Step 4: One isolated bad segment — hand-patch instead
 
 If exactly one short segment is the problem (e.g. one track 0.1mm short of a
@@ -100,7 +128,9 @@ text directly on the **scratch copy**, not the live board:
    `(segment ...)` block.
 2. Replace it with a short detour (2-3 segments) that clears the obstacle by
    at least `hole_radius + track_halfwidth + required_clearance` from the
-   hole/pad center — compute this, don't eyeball it.
+   hole/pad center — compute this, don't eyeball it. Use the net's own
+   netclass clearance from `.kicad_pro`, not the Default 0.127: GND and the
+   power rails are in `Power`/`PowerWide` at 0.2 mm.
 3. **Check what else occupies that detour's path** before committing — query
    `mcp__kicad__query_traces` with a `boundingBox` around the new path on
    both copper layers. A detour that clears the original obstacle can clip a

@@ -104,11 +104,18 @@ host tools talking to it over USB CDC. `CLAUDE.md` is a link to this file.
   next, naming the exact issue: what was checked, what was observed, what
   was expected (user, 2026-11-16).
 - Work one channel at a time and verify before replicating.
-- Track width policy (user, 2026-11-09): route at 0.3mm by default. Drop
-  to 0.25mm in tight areas where 0.3mm would violate clearance against a
-  neighboring pad, via, or track. Power lines (`+12V`, `VIN_12V`,
-  `FANn_12V`, `+12V_Fn`, `GND`) use 0.6mm where the layout allows it and
-  fall back to 0.3mm where it does not.
+- Track width policy (user, 2026-12-23): route signals at 0.3mm by
+  default. Signals may drop to 0.127mm only where 0.3mm cannot clear a
+  neighboring pad, via, or track (fine-pitch MCU pins, tight corridors).
+  Power lines never go below 0.25mm: `GND` is 0.3mm and never wider,
+  `+3V3` and `+3V3A` are 0.3mm, and `+12V`, `VIN_12V`, `FANn_12V`,
+  `+5V_USB`, `Net-(D12-K)` and `Net-(D2-A)` use 0.6mm where the layout
+  allows it and fall back to 0.3mm where it does not.
+- When auto-routing a PCB, group the parts by their schematic sheet and
+  function block, and move them to free routing room. Keep each part as
+  close as possible to the parts it connects to in the schematic: a
+  channel's parts stay in one block next to its connector, and an IC's
+  decoupling caps stay beside its supply pins (user, 2026-12-23).
 
 - For sourcing BOM parts (new or changed lines), use
   `hardware/scripts/dk_search.py` rather than one-off DigiKey lookups. Feed
