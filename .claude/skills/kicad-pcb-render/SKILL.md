@@ -67,3 +67,18 @@ at a file that doesn't exist on this machine — see Gotchas.
 This project keeps the render at `hardware/pcb_3d.png`, referenced from
 `README.md`. Regenerate it after any placement change worth reflecting
 there.
+
+## Top placement plot (`hardware/pcb_top.png`)
+
+When the placement changes, replot `hardware/pcb_top.png` too. Plot
+`F.Mask` instead of `F.Cu`, so the image shows pads without tracks, then
+recolor the mask to pad red at full opacity:
+
+```bash
+kicad-cli pcb export svg --layers F.Mask,F.Silkscreen,F.Fab,Edge.Cuts \
+  --mode-single --page-size-mode 2 --exclude-drawing-sheet \
+  -o $TMPDIR/top.svg hardware/kicad/fan_controller.kicad_pcb
+sed -e 's/#D864FF/#C83434/gI' -e 's/fill-opacity:0.4000/fill-opacity:1.0000/g' \
+  $TMPDIR/top.svg > $TMPDIR/top_red.svg
+rsvg-convert -w 1400 -b white $TMPDIR/top_red.svg -o hardware/pcb_top.png
+```

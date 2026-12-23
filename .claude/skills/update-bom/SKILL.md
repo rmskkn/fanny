@@ -52,9 +52,11 @@ the grouping and wipe the Notes.
 
 ## PCB-only parts are a known, separate gap
 
-`MH1-4` (mounting holes), `FB1`, `C6-C9` exist on the PCB but not the
-schematic, and are **not** tracked in `bom.csv` (mounting holes legitimately
-never belong in a BOM; `FB1`/`C6-C9` are a pre-existing gap, not something
-introduced by a given change). The diff script only compares
-schematic-vs-BOM, so it won't flag these — don't try to make it match PCB
-footprint count.
+`MH1-4` (mounting holes) exist on the PCB but not the schematic, and are
+**not** tracked in `bom.csv`: mounting holes never belong in a BOM. The diff
+script only compares schematic-vs-BOM, so it won't flag them.
+
+When the schematic is hierarchical (one shared `Fan` sheet for four
+channels), compare the board's footprints against `bom.csv` instead of the
+root sheet's `Reference` fields: read value and footprint per reference
+with a read-only `pcbnew` pass (`/usr/bin/python3`) and skip `MH*`.
