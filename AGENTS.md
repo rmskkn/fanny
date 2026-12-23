@@ -228,6 +228,11 @@ had ever existed in this project.
   tools, or forming a plan — reinforces the project `CLAUDE.md` "Skills
   first" rule (user, 2026-11-15).
 
+- Read the firmware (`firmware/Core/board.h`, then the `firmware/App/`
+  module for that block) as the functional reference when a task
+  touches what a circuit does, before any KiCad review (user,
+  2026-12-23).
+
 - When creating or editing any skill, follow Anthropic's skill-creator
   skill (`~/.agents/skills/skill-creator`, from `anthropics/skills`), run
   its `scripts/quick_validate.py`, and write each rule short, as "When X,
