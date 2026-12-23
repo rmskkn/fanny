@@ -2,9 +2,9 @@
 
 ![PCB 3D view](hardware/pcb_3d.png)
 
-A USB-controlled carrier board for an STM32F103C8T6 "Blue Pill" module. It
-drives four 12 V PC fans and reads four analog sensors. The module shows up
-on the host as a USB CDC serial port (`/dev/ttyACM*` or `COMx`).
+A USB-controlled fan controller board built around an STM32F103CBT6 MCU.
+It drives four 12 V PC fans and reads four analog sensors. The board shows
+up on the host as a USB CDC serial port (`/dev/ttyACM*` or `COMx`).
 
 ## Key features
 
@@ -16,8 +16,8 @@ on the host as a USB CDC serial port (`/dev/ttyACM*` or `COMx`).
   hardware timers, fan 4 by a level-checked interrupt.
 - **Hardware failsafe by design.** Every control line rests in its "fan on"
   state by default, held there by pull resistors alone. A fan runs at
-  100% on power-up, after a crash, or with the MCU pulled out. No firmware
-  or host required.
+  100% on power-up, after a crash, or while the MCU sits in reset. No
+  firmware or host required.
 - **Text protocol over USB CDC.** Comes with a Python CLI (`fanctl.py`) and
   a daemon (`fancontrold.py`) for temperature or GPU-temperature curves.
 
@@ -55,8 +55,8 @@ sudo apt update
 sudo apt install kicad gcc-arm-none-eabi openocd python3 python3-serial
 ```
 
-You also need an ST-Link V2 programmer wired to the Blue Pill's SWD header
-to flash firmware. FreeCAD 1.1 is only needed to change the printed case.
+You also need an ST-Link V2 programmer wired to the SWD header J13 to
+flash firmware. FreeCAD 1.1 is only needed to change the printed case.
 
 `make analyze` (clang static analyzer over the firmware, see Build below)
 needs clang-23 specifically; a different major version can enable a
@@ -92,16 +92,17 @@ flowchart TB
     subgraph PWR["Power 12 V"]
         PSU["12 V PSU"] --> J1["J1 Mate-N-Lok"] --> F1["F1 PTC 2.5A"] --> D2["D2 Schottky"] --> V12["+12V"]
         V12 --> FANV["fan +12V x4"]
-        V12 --> DIV["10k/3.3k divider"] --> PB0["PB0 ADC"]
+        V12 --> DIV["10k/3.3k divider"] --> PA4["PA4 ADC"]
         V12 --> D3["D3 1N4148WT"] --> U1["U1 AMS1117-3.3"]
     end
 
     subgraph USB3V3["USB / 3V3"]
-        USB["USB via Blue Pill USB-C"] --> P5V["+5V"] --> LDO["Blue Pill LDO"] --> V33["+3V3"] --> FB1["FB1"] --> V33A["+3V3A"]
-        U1 --> V33
+        USB["J12 USB-C"] --> ESD["U3 USBLC6 ESD"]
+        USB --> P5V["+5V_USB"] --> D12["D12 B5819W"] --> U1
+        U1 --> V33["+3V3"] --> R50["R50 0R"] --> V33A["+3V3A"]
     end
 
-    subgraph MCU["Blue Pill module on J2 and J3"]
+    subgraph MCU["MCU U2 STM32F103CBT6"]
         subgraph PWMSIG["PWM signal on fan pin 4"]
             TIM4["TIM4 PB6..PB9 25kHz"] --> BSS["BSS138 open drain"] --> FPWM["fan PWM pin"]
         end
@@ -120,8 +121,8 @@ flowchart TB
     end
 
     class PSU,J1,F1,D2,V12,FANV,DIV,D3,U1 power
-    class PB0 mcu
-    class USB,P5V,LDO,V33,FB1,V33A usb
+    class PA4 mcu
+    class USB,ESD,P5V,D12,V33,R50,V33A usb
     class TIM4,BSS,FPWM pwm
     class QINV,QEN,QPNP,QHS,FSW,GPIO dcmode
     class FT,PU,RC,EXTI tach
@@ -137,7 +138,10 @@ flowchart TB
 | Fan 1–3 tach | PA9 PA15 PB5 | TIM1 CH2, TIM2 CH1 (partial remap 1), TIM3 CH2 (partial remap), each in external clock mode counting falling edges in hardware |
 | Fan 4 tach | PB15 | EXTI15 on both edges, counted only on a real high-to-low level change |
 | AIN1–AIN4 | PA0–PA3 | ADC1 IN0–IN3 |
-| 12 V sense | PB0 | ADC1 IN8 |
+| 12 V sense | PA4 | ADC1 IN4 |
+| USB | PA11 (D-) PA12 (D+) | USB FS device |
+| SWD | PA13 PA14 | debug and first flash |
+| Status LED | PC13 | active low, flashes once per host line |
 
 ### Compatibility
 
@@ -154,8 +158,8 @@ Verified against the [Intel 4-wire PWM fan spec rev 1.2](https://www.konilabs.ne
 
 ### Analog inputs (AIN1–AIN4)
 
-Each input is a 3-pin header carrying 3V3A and SIG and GND. The conditioning
-chain works like this:
+Each input is a 2-pin JST PH connector carrying SIG and GND. The
+conditioning chain works like this:
 
 - A 10 kΩ pull-up to 3V3A. Together with a 10 kΩ NTC to GND it forms a
   ratiometric temperature divider. Leave it unfitted for voltage-output
@@ -189,23 +193,40 @@ the divider's output range and the firmware's calibration constant: match
 B, and re-check `fanctl.py get`'s `ain N mv` against a known temperature
 before trusting the curve.
 
+### MCU
+
+U2 is an STM32F103CBT6 soldered to the board. The firmware uses the
+64 KB flash map of the STM32F103C8, which the CBT6 also covers.
+
+- **Clock:** an 8 MHz crystal (Y1) with 27 pF load caps (C16, C17).
+- **Boot:** R49 holds BOOT0 low, so the MCU always starts from flash.
+- **Decoupling:** 100 nF caps and a 4.7 µF bulk cap on +3V3, plus 10 nF
+  and 1 µF on VDDA.
+- **SWD:** header J13 carries 3V3, SWDIO, SWCLK, NRST and GND, in that
+  order from pin 1. A blank board takes its first flash here.
+- **Status LED:** LED2 on PC13, active low. It flashes once per line from
+  the host and blinks fast while the failsafe holds.
+
 ### Power
 
-- **12 V input:** a screw terminal, a PTC that holds 2.5 A, then an SS54
-  Schottky diode (anode toward the PTC) that blocks a reversed supply instead
-  of tripping the PTC. The PTC resets on its own, so a miswire leaves nothing
-  to replace.
-- **Module supply:** USB, 12 V, or both. The LDO on the Blue Pill makes
-  3.3 V from USB VBUS. U1 (AMS1117-3.3) on the carrier makes 3.3 V from the
-  12 V bus and feeds the module 3V3 pin, so the board runs with no USB cable.
-  With both present, whichever regulator sits a little higher carries the
-  load. D3 sits in front of U1 so that a USB-only board doesn't back-feed
-  3.3 V onto the 12 V bus through U1.
-- **12 V monitoring:** a 10 kΩ/3.3 kΩ divider into PB0. Full scale lands near
-  13.3 V, so a supply above that reads as 13.3 V.
-- **USB:** the USB-C connector of the Blue Pill and nothing else. The
-  carrier has no USB connector or header or ESD protection of its own. The
-  firmware pulls D+ low for 10 ms at boot to force the host to re-enumerate.
+- **12 V input:** a Mate-N-Lok connector, a PTC that holds 2.5 A, then an
+  SS54 Schottky diode (anode toward the PTC) that blocks a reversed supply
+  instead of tripping the PTC. The PTC resets on its own, so a miswire
+  leaves nothing to replace.
+- **3.3 V supply:** U1 (AMS1117-3.3) makes 3.3 V from either input. 12 V
+  reaches the U1 input through D3 and USB 5 V through D12 (B5819W), so the
+  board runs from USB alone, from 12 V alone, or from both. The two diodes
+  keep USB from back-feeding the 12 V bus and 12 V from back-feeding the USB
+  VBUS line. With both present, the 12 V path sits higher and carries the
+  load. +3V3A, the analog rail for VDDA and the sensor pull-ups, comes from
+  +3V3 through the 0 Ω link R50.
+- **12 V monitoring:** a 10 kΩ/3.3 kΩ divider with a 100 nF filter cap into
+  PA4. Full scale lands near 13.3 V, so a supply above that reads as 13.3 V.
+- **USB:** a USB-C receptacle (J12) on the board edge. R51 and R52 are the
+  5.1 kΩ CC pull-downs that make a USB-C host turn on 5 V, U3 (USBLC6-2SC6)
+  clamps ESD on D+, D- and VBUS, and R53 is the 1.5 kΩ D+ pull-up. The
+  firmware pulls D+ low for 10 ms at boot and before every reset, so the
+  host re-enumerates the board.
 
 ## BOM list
 
@@ -220,14 +241,13 @@ and a cover. Both parts print without supports and weigh about 27 g together
 in PLA.
 
 The PCB screws onto four standoffs in the tray with M2x6 self-tapping screws.
-Fit the MH4 screw before you plug in the Blue Pill, because the module covers
-it. The tray wall stands 2 mm above the board, so the tray works on its own
+The tray wall stands 2 mm above the board, so the tray works on its own
 too.
 
 The cover sits on the tray wall, and a lip inside the wall holds it by
 friction. Each fan header gets a window wide enough for a finger on the plug
-latch. More windows sit over the sensor inputs, the 12 V input and the Blue
-Pill SWD pins, and a notch in the side leaves room for the USB plug.
+latch. More windows sit over the sensor inputs and the 12 V input, and a
+notch in the side leaves room for the USB plug.
 
 All sizes are constants at the top of `fan_controller_case.py`. After you
 change one, rebuild the FreeCAD document, the STEP files and the STLs:
@@ -240,9 +260,9 @@ freecadcmd fan_controller_case.py
 Run `freecad fan_controller_case.py` instead to also redraw the two images
 above. The FreeCAD window opens for a few seconds and closes on its own.
 
-The cover underside sits 20 mm above the PCB. That figure comes from an
-estimated 18.6 mm Blue Pill stack with the BOOT jumpers fitted, so measure
-your module and raise `TOP_CLEAR` if it stands taller.
+The cover underside sits 10.4 mm above the PCB top. J1 is the tallest part
+and sets that height (`POWER_IN_H`, 12 mm above the PCB underside), so
+measure your J1 and raise `POWER_IN_H` if it stands taller.
 
 ## Firmware
 
@@ -262,7 +282,7 @@ The first build also compiles libopencm3 for STM32F1 and runs
 same targets work from inside `firmware/`.
 
 `make flash_fw` wraps this OpenOCD call, with an ST-Link programmer on the
-Blue Pill's SWD header. `fanny.bin` has no load address of its own, so one is
+SWD header J13. `fanny.bin` has no load address of its own, so one is
 given on the command line, the start of flash on this MCU:
 
 ```sh
@@ -344,12 +364,11 @@ mode reaches 100 % the same way.
 |---|---|
 | Power-up before the first command from the host, `auto off` saved | 100 % at reset, then the curve fallback below within 1 s |
 | Power-up with `auto on` saved | Each fan follows its temperature curve from boot, with or without a host |
-| USB unplugged or host powered off, `auto on` | Module stays powered from 12 V through U1 and keeps driving each fan from its temperature curve |
-| USB unplugged or host powered off, `auto off` | Module stays powered from 12 V through U1, gets no commands, and after 20 s falls back to the curves as in the last row |
-| Module pulled out of its socket | Both switches rest on at 100 % |
+| USB unplugged or host powered off, `auto on` | The MCU stays powered from 12 V through U1 and keeps driving each fan from its temperature curve |
+| USB unplugged or host powered off, `auto off` | The MCU stays powered from 12 V through U1, gets no commands, and after 20 s falls back to the curves as in the last row |
 | Supply sags below the reset threshold of the STM32 near 1.9 V | MCU held in reset and both switches rest on at 100 % |
 | Firmware hangs | Watchdog resets the MCU after 1 s and both switches rest on during reset at 100 % |
-| No valid command for 20 s while the module is still powered and `auto off` | Firmware failsafe sets 100 %, the LED blinks fast and the mode stays unchanged. Within 1 s each fan falls back to its saved curve. A channel with no curve or a bad sensor stays at 100 %, and a corrupted curve on any channel keeps every fan at 100 %. The next valid command hands control back to the host |
+| No valid command for 20 s while the MCU is still powered and `auto off` | Firmware failsafe sets 100 %, the LED blinks fast and the mode stays unchanged. Within 1 s each fan falls back to its saved curve. A channel with no curve or a bad sensor stays at 100 %, and a corrupted curve on any channel keeps every fan at 100 %. The next valid command hands control back to the host |
 
 Running `fanctl.py watch` or a control daemon keeps the 20 s timer from
 expiring. A fan is flagged `stall=1` when its duty sits above 0 but its tach
@@ -482,7 +501,7 @@ loginctl enable-linger "$USER"   # only if the board must run with no user sessi
 - **3-pin fans in `dc` mode won't start below ~30-40 % duty** (motor limit,
   not firmware). Set a curve minimum above it.
 - **Fan 4 tach uses an interrupt, not a hardware counter.** Each counter
-  needs a whole timer, and the STM32F103C8 has four: TIM1-TIM3 count fans
+  needs a whole timer, and the STM32F103 has four: TIM1-TIM3 count fans
   1-3 and TIM4 makes the PWM. Fan 4 runs on EXTI15 with a pin-level check
   that ignores spikes shorter than the interrupt entry time (about 0.5 us).
   Longer glitches still count, and edges closer together than the handler
