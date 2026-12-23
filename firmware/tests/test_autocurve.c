@@ -17,12 +17,10 @@
 /* ---- fakes ---- */
 
 static unsigned fake_raw[FAN_COUNT] = { 2048, 2048, 2048, 2048 };
-static unsigned fake_mv[FAN_COUNT] = { 1650, 1650, 1650, 1650 };
 static unsigned duties[FAN_COUNT] = { 0, 0, 0, 0 };
 
 bool fan_set_duty(unsigned ch, unsigned d) { duties[ch] = d; return true; }
 unsigned thermal_ain_raw(unsigned k) { return fake_raw[k]; }
-unsigned thermal_ain_mv(unsigned k) { return fake_mv[k]; }
 
 /* Stands in for curve_store.c's flash page; starts erased (0xFF fill), same
  * as real flash, so autocurve_init() sees the same boot state it would on
@@ -45,13 +43,13 @@ static void check(const char *label, unsigned got, unsigned want)
 }
 
 /* Advances the module's internal 1 s throttle past, then applies the given
- * per-channel mv/raw before running one update. */
+ * per-channel mv (at the tables' nominal 3300 mV VDDA) before running one
+ * update. The raw count is the smallest one that reads back as exactly mv. */
 static uint32_t now_ms = 1000;
 
-static void set_ch(unsigned ch, unsigned mv, unsigned raw)
+static void set_ch(unsigned ch, unsigned mv)
 {
-	fake_mv[ch] = mv;
-	fake_raw[ch] = raw;
+	fake_raw[ch] = (mv * 4095u + 3299u) / 3300u;
 }
 
 static void step_host(bool host_lost)
@@ -78,7 +76,7 @@ int main(void)
 
 	/* No curve table has been set yet for either channel: a valid sensor
 	 * reading still forces 100 %, same as an invalid one. */
-	set_ch(1, 871, 2048); /* would be 50 C -> 55 if a table were set */
+	set_ch(1, 871); /* would be 50 C -> 55 if a table were set */
 	step();
 	check("no table set forces full duty", duties[1], 100);
 	check("curve status is none", autocurve_curve_status(1), CURVE_NONE);
@@ -123,36 +121,42 @@ int main(void)
 
 	/* Above the table's top entry (1833 mv/20 C): clamps to 20 C, which
 	 * is also below the duty curve's first point, so duty clamps too. */
-	set_ch(1, 2500, 2048);
+	set_ch(1, 2500);
 	step();
 	check("clamp-high mv -> clamp-low duty", duties[1], 20);
 
 	/* Exact table point: 871 mv -> 50 C -> duty curve point (50, 55). */
-	set_ch(1, 871, 2048);
+	set_ch(1, 871);
 	step();
 	check("exact table point", duties[1], 55);
 
 	/* Between two table points and two curve points: 1300 mv -> ~35 C
 	 * (between 30/1472 and 40/1145) -> duty 28 (between 30/20 and 40/35). */
-	set_ch(1, 1300, 2048);
+	set_ch(1, 1300);
 	step();
 	check("interpolated mv and duty", duties[1], 28);
 
 	/* Below the table's bottom entry (274 mv/90 C): clamps to 90 C, above
 	 * the duty curve's last point, so duty clamps to 100. */
-	set_ch(1, 100, 2048);
+	set_ch(1, 100);
 	step();
 	check("clamp-low mv -> clamp-high duty", duties[1], 100);
 
-	/* Open/shorted sensor (raw outside the valid band) forces 100 %
-	 * regardless of mv, even a mv that would otherwise read as cool. */
-	set_ch(1, 1833, 10);
+	/* Open sensor (pullup alone, raw near full scale) and shorted sensor
+	 * (raw near 0) both fall outside the valid band and force 100 %. */
+	fake_raw[1] = 4090;
 	step();
-	check("invalid sensor forces full duty", duties[1], 100);
+	check("open sensor forces full duty", duties[1], 100);
+	set_ch(1, 871);
+	step();
+	check("valid sensor again runs the curve", duties[1], 55);
+	fake_raw[1] = 10;
+	step();
+	check("shorted sensor forces full duty", duties[1], 100);
 
 	/* Each channel reads its own AIN independently in the same update. */
-	set_ch(1, 871, 2048);  /* 50 C -> 55 */
-	set_ch(2, 1300, 2048); /* 35 C -> 28 */
+	set_ch(1, 871);  /* 50 C -> 55 */
+	set_ch(2, 1300); /* 35 C -> 28 */
 	step();
 	check("channel 1 independent", duties[1], 55);
 	check("channel 2 independent", duties[2], 28);
@@ -161,7 +165,7 @@ int main(void)
 	 * never set) is treated the same as a missing one: 100 %. */
 	autocurve_corrupt_for_test(1);
 	check("corrupted table detected", autocurve_curve_status(1), CURVE_BAD);
-	set_ch(1, 871, 2048); /* would be 50 C -> 55 with a good table */
+	set_ch(1, 871); /* would be 50 C -> 55 with a good table */
 	step();
 	check("corrupted table forces full duty", duties[1], 100);
 	check("corruption on ch 1 does not affect ch 2", autocurve_curve_status(2), CURVE_OK);
@@ -169,7 +173,7 @@ int main(void)
 	/* auto off: update() is a no-op, duties stay put even if mv changes.
 	 * duties[1] is 100 here, left over from the corrupted-table check above. */
 	autocurve_set(false);
-	set_ch(1, 100, 2048);
+	set_ch(1, 100);
 	step();
 	check("auto off is a no-op", duties[1], 100);
 	autocurve_init();
@@ -185,7 +189,7 @@ int main(void)
 	/* Host-loss fallback with auto off: the saved curves take over, and a
 	 * channel with no table still runs at 100 %. Tables 1 and 2 are good
 	 * here (the restored page predates the corruption above). */
-	set_ch(1, 871, 2048); /* 50 C -> 55 */
+	set_ch(1, 871); /* 50 C -> 55 */
 	duties[1] = 0;
 	step();
 	check("auto off with host present is a no-op", duties[1], 0);

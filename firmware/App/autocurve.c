@@ -84,6 +84,12 @@ static bool ain_valid(unsigned ch)
 	return raw >= AIN_RAW_MIN_VALID && raw <= AIN_RAW_MAX_VALID;
 }
 
+/* AIN reading as mv at the tables' nominal VDDA (see ntc_calib.h). */
+static unsigned ain_nominal_mv(unsigned ch)
+{
+	return thermal_raw_to_mv(thermal_ain_raw(ch), NTC_CALIB_VDDA_MV);
+}
+
 static int temp_c_for_mv(unsigned ch, unsigned mv)
 {
 	const struct mv_point *table = ntc_calib_table[ch];
@@ -125,7 +131,7 @@ static unsigned duty_for_curve(const struct fan_curve *c, int temp)
 int autocurve_ntc_temp_c(unsigned ch, bool *valid)
 {
 	*valid = ain_valid(ch);
-	return temp_c_for_mv(ch, thermal_ain_mv(ch));
+	return temp_c_for_mv(ch, ain_nominal_mv(ch));
 }
 
 static bool parse_int(const char **s, int *out)
@@ -249,6 +255,6 @@ void autocurve_update(uint32_t now_ms, bool host_lost)
 			fan_set_duty(ch, 100);
 			continue;
 		}
-		fan_set_duty(ch, duty_for_curve(&store.curves[ch], temp_c_for_mv(ch, thermal_ain_mv(ch))));
+		fan_set_duty(ch, duty_for_curve(&store.curves[ch], temp_c_for_mv(ch, ain_nominal_mv(ch))));
 	}
 }

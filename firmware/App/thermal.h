@@ -1,9 +1,10 @@
 /* SPDX-License-Identifier: GPL-3.0-only */
 /*
- * Analog inputs: AIN1..AIN6 (sensor headers), 12 V rail, VDDA and MCU temperature.
+ * Analog inputs: AIN1..AIN4 (sensor headers), 12 V rail, VDDA and MCU temperature.
  * ADC1 scans continuously into RAM by DMA; values are low-pass filtered.
- * Sensor values are reported in mV; conversion to physical units (e.g. NTC
- * temperature) is left to the host, which knows what is plugged in.
+ * Sensor values are reported in mV. autocurve.c converts AIN readings to
+ * NTC temperature on the board for `auto` mode; host-driven curves do
+ * their own conversion.
  */
 #ifndef THERMAL_H
 #define THERMAL_H

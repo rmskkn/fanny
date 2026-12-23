@@ -42,7 +42,8 @@ void thermal_init(void)
 	dma_enable_circular_mode(DMA1, DMA_CHANNEL1);
 	dma_enable_channel(DMA1, DMA_CHANNEL1);
 
-	/* ADCCLK = 72 MHz / 6 = 12 MHz; 239.5 cycles suits the 1k + 100 nF input filter. */
+	/* ADCCLK = 72 MHz / 6 = 12 MHz; 239.5 cycles gives the AIN source
+	 * (10k pullup || NTC, then 1k series, no filter cap) time to settle. */
 	rcc_set_adcpre(RCC_CFGR_ADCPRE_DIV6);
 	adc_power_off(ADC1);
 	adc_enable_scan_mode(ADC1);
