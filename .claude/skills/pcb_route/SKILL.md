@@ -113,6 +113,14 @@ python3 py_router/route.py \
   names. `class=PowerWide` misses nets matched by regex-escaped patterns.
 - When open nets stay after a full reroute, run net orders `mps` and
   `inside_out` in parallel and keep the better one.
+- When a net keeps 0.1 mm staircase jogs after a run, count its segments.
+  `smooth_octolinear_chains` (`py_router/pcb_modification.py`) skips any net
+  over `max_net_segs` without a log line in stock KRT. The local checkout
+  raises the cap to 4000 and prints `skipped N net(s) over the segment cap`.
+- When a power net comes back necked to 0.127 mm, widen each neck alone to
+  0.3, then 0.25, with a kicad-cli DRC per try. Where neither clears, move
+  the path 0.05-0.15 mm off the neighbour and keep the board's live
+  `.kicad_pro` next to the scratch file for that DRC.
 - When waiting on parallel runs, use `wait` on the PIDs, not a
   `while pgrep -f <file>` loop: `pgrep -f` matches the loop's own shell
   command line, so the loop never ends.
