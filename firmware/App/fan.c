@@ -7,6 +7,7 @@
 
 static enum fan_mode modes[FAN_COUNT];
 static unsigned duties[FAN_COUNT];
+static unsigned dc_freqs[FAN_COUNT];
 static bool kicking[FAN_COUNT];
 static uint32_t kick_start_ms[FAN_COUNT];
 
@@ -22,6 +23,7 @@ void fan_init(void)
 	for (unsigned ch = 0; ch < FAN_COUNT; ch++) {
 		modes[ch] = FAN_MODE_PWM;
 		duties[ch] = 100;
+		fan_set_dc_freq(ch, DC_FREQ_DEFAULT_HZ);
 		apply(ch);
 	}
 }
@@ -58,6 +60,20 @@ bool fan_set_mode(unsigned ch, enum fan_mode mode)
 	modes[ch] = mode;
 	apply(ch);
 	return true;
+}
+
+bool fan_set_dc_freq(unsigned ch, unsigned hz)
+{
+	if (ch >= FAN_COUNT || hz < DC_FREQ_MIN_HZ || hz > DC_FREQ_MAX_HZ)
+		return false;
+	dc_freqs[ch] = hz;
+	pwm_set_dc_freq(ch, hz);
+	return true;
+}
+
+unsigned fan_dc_freq(unsigned ch)
+{
+	return dc_freqs[ch];
 }
 
 unsigned fan_duty(unsigned ch)

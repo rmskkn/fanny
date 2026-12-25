@@ -18,9 +18,14 @@ static inline unsigned tach_calc_rpm(uint32_t pulses, uint32_t elapsed_us)
 void tach_init(void);
 /* Call from the main loop; recomputes RPM once per window. The window is
  * timed with the DWT cycle counter, and the rate uses the exact elapsed
- * time, so main-loop delays don't skew it. */
+ * time, so main-loop delays don't skew it. A chopped dc-mode channel
+ * reports its last pulse-stretch reading instead (tach_tick()). */
 void tach_update(void);
-/* ch is 0-based. Resolution is 30 RPM. */
+/* Call at PWM_DC_TICK_HZ, after pwm_dc_tick(): runs pulse stretching on
+ * chopped dc-mode channels (config.h DC_TACH_STRETCH_*). */
+void tach_tick(void);
+/* ch is 0-based. Resolution is 30 RPM from the window count; a stretch
+ * reading is timed to 100 us per edge interval. */
 unsigned tach_rpm(unsigned ch);
 
 #endif

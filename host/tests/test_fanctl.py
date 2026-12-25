@@ -107,6 +107,10 @@ class MainTest(unittest.TestCase):
         fc = self._run(["mode", "3", "dc"])
         fc.command.assert_called_once_with("mode 3 dc")
 
+    def test_dcfreq_dispatches_command(self):
+        fc = self._run(["dcfreq", "2", "50"])
+        fc.command.assert_called_once_with("dcfreq 2 50")
+
     def test_auto_dispatches_command(self):
         fc = self._run(["auto", "on"])
         fc.command.assert_called_once_with("auto on")

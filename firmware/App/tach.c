@@ -9,6 +9,7 @@
 #include <libopencm3/stm32/timer.h>
 
 #include "board.h"
+#include "pwm.h"
 #include "tach.h"
 
 /*
@@ -28,6 +29,24 @@ static bool ch4_low;
 static unsigned rpm[FAN_COUNT];
 static uint32_t window_start;
 
+/* Pulse stretching for chopped dc-mode channels (config.h), run from
+ * tach_tick(). Times are in PWM_DC_TICK_HZ ticks. */
+#define MS_TICKS(ms) ((ms) * (PWM_DC_TICK_HZ / 1000u))
+#define BLANK_TICKS  (DC_TACH_BLANK_US * PWM_DC_TICK_HZ / 1000000u)
+
+struct stretch {
+	bool active;       /* supply held on, measuring */
+	unsigned t;        /* ticks since the last stretch started or ended */
+	uint16_t count;    /* edge count seen at the previous tick */
+	bool have_first;   /* first edge seen; later edges are timed from it */
+	unsigned first_t, last_t;
+	unsigned intervals; /* edges after the first one */
+};
+
+static struct stretch stretch[FAN_COUNT]; /* ISR only */
+static volatile unsigned stretch_rpm[FAN_COUNT];
+static volatile bool started;
+
 /* Both edges trigger. The pending bit is cleared first, so an edge arriving
  * while the handler runs pends it again instead of being lost. A spike
  * shorter than the entry latency has ended by the time the pin is read, the
@@ -41,6 +60,70 @@ void exti15_10_isr(void)
 	if (low != ch4_low) {
 		ch4_low = low;
 		ch4_pulses += low;
+	}
+}
+
+static uint16_t edge_count(unsigned ch)
+{
+	return ch < HW_COUNTERS ? (uint16_t)TIM_CNT(counter_tim[ch]) : (uint16_t)ch4_pulses;
+}
+
+static void stretch_finish(unsigned ch, struct stretch *s)
+{
+	stretch_rpm[ch] = s->last_t > s->first_t ?
+		s->intervals * 60u * PWM_DC_TICK_HZ / (TACH_PULSES_PER_REV * (s->last_t - s->first_t)) : 0;
+	pwm_dc_hold(ch, false);
+	s->active = false;
+	s->t = 0;
+}
+
+void tach_tick(void)
+{
+	if (!started)
+		return;
+	for (unsigned ch = 0; ch < FAN_COUNT; ch++) {
+		struct stretch *s = &stretch[ch];
+		uint16_t cnt;
+
+		if (!pwm_dc_chopping(ch)) {
+			if (s->active)
+				pwm_dc_hold(ch, false);
+			s->active = false;
+			s->t = MS_TICKS(DC_TACH_STRETCH_EVERY_MS); /* measure as soon as chopping starts */
+			continue;
+		}
+		s->t++;
+		if (!s->active) {
+			if (s->t >= MS_TICKS(DC_TACH_STRETCH_EVERY_MS)) {
+				s->active = true;
+				s->t = 0;
+				s->have_first = false;
+				s->intervals = 0;
+				pwm_dc_hold(ch, true);
+			}
+			continue;
+		}
+		if (s->t < BLANK_TICKS)
+			continue;
+		cnt = edge_count(ch);
+		if (s->t == BLANK_TICKS) {
+			s->count = cnt; /* edges from powering up are not counted */
+			continue;
+		}
+		if (cnt != s->count) {
+			uint16_t delta = (uint16_t)(cnt - s->count);
+
+			s->count = cnt;
+			if (!s->have_first) {
+				s->have_first = true;
+				s->first_t = s->t;
+				delta--;
+			}
+			s->intervals += delta;
+			s->last_t = s->t;
+		}
+		if (s->intervals + 1u >= DC_TACH_STRETCH_EDGES || s->t >= MS_TICKS(DC_TACH_STRETCH_MAX_MS))
+			stretch_finish(ch, s);
 	}
 }
 
@@ -88,6 +171,7 @@ void tach_init(void)
 
 	dwt_enable_cycle_counter();
 	window_start = dwt_read_cycle_counter();
+	started = true;
 }
 
 void tach_update(void)
@@ -113,6 +197,11 @@ void tach_update(void)
 	p4 = ch4_pulses; /* aligned 32-bit read is atomic; the ISR only adds */
 	rpm[3] = tach_calc_rpm(p4 - ch4_last, elapsed_us);
 	ch4_last = p4;
+
+	/* A chopped supply garbles the window count; use the last stretch. */
+	for (unsigned ch = 0; ch < FAN_COUNT; ch++)
+		if (pwm_dc_chopping(ch))
+			rpm[ch] = stretch_rpm[ch];
 }
 
 unsigned tach_rpm(unsigned ch)

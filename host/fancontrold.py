@@ -29,7 +29,9 @@ Example config (INI), see fancontrol.conf.example:
 
 Channels with no section are left alone (not pinged, not overridden). Add
 `type = dc` to a `[fanN]` section for a 3-pin fan on a motor-switch channel;
-it defaults to `type = pwm` (4-pin). The daemon sends `mode` once at startup
+it defaults to `type = pwm` (4-pin). `dc_freq = N` (5-1000 Hz) sets that
+channel's dc-mode supply chop frequency; without it the board's default
+(25 Hz) applies. The daemon sends `mode` (and `dcfreq`) once at startup
 and again after any reconnect, since a firmware reset returns every channel
 to `pwm`. It sends `auto off` at the same points, since the board ignores
 `set` while its own `auto on` mode runs. It also queries each AIN-driven
@@ -58,6 +60,9 @@ CONFIG_DEFAULT_PATH = "~/.config/fancontrol.conf"
 # App/protocol.c (LINE_MAX), which bound what the `curve` command accepts.
 CURVE_MAX_POINTS = 6
 CURVE_LINE_MAX = 64
+# Must match firmware's App/config.h (DC_FREQ_MIN_HZ, DC_FREQ_MAX_HZ).
+DC_FREQ_MIN_HZ = 5
+DC_FREQ_MAX_HZ = 1000
 
 
 class ConfigError(Exception):
@@ -66,6 +71,7 @@ class ConfigError(Exception):
 
 class ConstantChannel:
     needs_gpu = False
+    dc_freq = None  # dc-mode chop Hz from `dc_freq`; None leaves the board default
 
     def __init__(self, duty):
         self.duty = duty
@@ -78,6 +84,7 @@ class CurveChannel:
     """Shared curve interpolation; subclasses supply temperature_c(readings)."""
 
     needs_gpu = False
+    dc_freq = None
 
     def __init__(self, points):
         self.points = points  # sorted [(temp_c, duty), ...]
@@ -227,6 +234,12 @@ def load_config(path):
         channel.fan_type = cfg.get(section, "type", fallback="pwm")
         if channel.fan_type not in ("pwm", "dc"):
             raise ConfigError(f"[{section}] type must be 'pwm' or 'dc', got {channel.fan_type!r}")
+        if cfg.has_option(section, "dc_freq"):
+            channel.dc_freq = cfg.getint(section, "dc_freq")
+            if not DC_FREQ_MIN_HZ <= channel.dc_freq <= DC_FREQ_MAX_HZ:
+                raise ConfigError(
+                    f"[{section}] dc_freq must be {DC_FREQ_MIN_HZ}-{DC_FREQ_MAX_HZ} Hz, got {channel.dc_freq}"
+                )
         channels[ch] = channel
     return port, interval, channels
 
@@ -239,6 +252,8 @@ def run(fc, interval, channels):
     fc.command("auto off")
     for ch, channel in channels.items():
         fc.command(f"mode {ch} {channel.fan_type}")
+        if channel.dc_freq is not None:
+            fc.command(f"dcfreq {ch} {channel.dc_freq}")
         if isinstance(channel, NtcCurveChannel):
             # The curve lives in flash and survives a reset, unlike mode, so
             # only rewrite it (flash wear) when the board's copy actually

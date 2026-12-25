@@ -141,6 +141,18 @@ class LoadConfigTest(unittest.TestCase):
         self.assertIsInstance(channels[3], fcd.ConstantChannel)
         self.assertEqual(channels[3].duty, 40)
         self.assertEqual(channels[4].fan_type, "dc")
+        self.assertIsNone(channels[4].dc_freq)  # not set: board default applies
+
+    def test_dc_freq_parsed(self):
+        path = self._write("[fan2]\ntype = dc\ndc_freq = 50\nmode = constant\nduty = 40\n")
+        _, _, channels = fcd.load_config(path)
+        self.assertEqual(channels[2].dc_freq, 50)
+
+    def test_dc_freq_out_of_range_raises(self):
+        for hz in (4, 1001):
+            path = self._write(f"[fan2]\ntype = dc\ndc_freq = {hz}\nmode = constant\nduty = 40\n")
+            with self.assertRaises(fcd.ConfigError):
+                fcd.load_config(path)
 
     def test_bad_mode_raises(self):
         path = self._write("[fan1]\nmode = fast\n")
@@ -276,6 +288,23 @@ class RunTest(unittest.TestCase):
         with self.assertRaises(_StopTest):
             fcd.run(fc, 2.0, {1: channel})
         self.assertIn("set 1 100", fc.sent)
+
+    def test_dc_freq_sent_after_mode(self):
+        channel = fcd.ConstantChannel(40)
+        channel.fan_type = "dc"
+        channel.dc_freq = 50
+        fc = FakeFanController()
+        with self.assertRaises(_StopTest):
+            fcd.run(fc, 2.0, {2: channel})
+        self.assertLess(fc.sent.index("mode 2 dc"), fc.sent.index("dcfreq 2 50"))
+
+    def test_dc_freq_not_sent_when_unset(self):
+        channel = fcd.ConstantChannel(40)
+        channel.fan_type = "dc"
+        fc = FakeFanController()
+        with self.assertRaises(_StopTest):
+            fcd.run(fc, 2.0, {2: channel})
+        self.assertFalse(any(s.startswith("dcfreq") for s in fc.sent))
 
     def test_gpu_temps_fetched_only_when_needed(self):
         channel = self._channel()

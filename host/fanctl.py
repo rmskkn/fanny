@@ -7,6 +7,7 @@ Examples:
     fanctl.py set 2 40
     fanctl.py set all 60
     fanctl.py mode 3 dc
+    fanctl.py dcfreq 3 50      # dc-mode supply chop frequency in Hz, 5-1000
     fanctl.py auto on          # board runs its own NTC curve, no host needed
     fanctl.py watch            # print status every second; keeps failsafe from tripping
     fanctl.py fwver            # build identity: fanny_<x.y.z>_<short git hash>
@@ -88,6 +89,9 @@ def main():
     p_mode = sub.add_parser("mode")
     p_mode.add_argument("fan", help="1-4 or all")
     p_mode.add_argument("mode", choices=["pwm", "dc"])
+    p_dcfreq = sub.add_parser("dcfreq", help="dc-mode supply chop frequency")
+    p_dcfreq.add_argument("fan", help="1-4 or all")
+    p_dcfreq.add_argument("hz", type=int, help="5-1000")
     p_auto = sub.add_parser("auto")
     p_auto.add_argument("state", choices=["on", "off"])
     p_watch = sub.add_parser("watch")
@@ -106,6 +110,8 @@ def main():
             fc.command(f"set {args.fan} {args.duty}")
         elif args.cmd == "mode":
             fc.command(f"mode {args.fan} {args.mode}")
+        elif args.cmd == "dcfreq":
+            fc.command(f"dcfreq {args.fan} {args.hz}")
         elif args.cmd == "auto":
             fc.command(f"auto {args.state}")
         elif args.cmd == "watch":

@@ -5,6 +5,8 @@
  *   get                      status dump, ends with "ok"
  *   set <1-4|all> <0-100>    fan duty in percent
  *   mode <1-4|all> pwm|dc    pwm: 4-pin fan, dc: 3-pin fan (supply chopping)
+ *   dcfreq <1-4|all> <hz>    dc-mode supply chop frequency, 5-1000 Hz
+ *                              (default 25, back to default on reset)
  *   auto on|off              autonomous mode: no host needed, see autocurve.h
  *   update                   resets into the bootloader's update receiver
  *                              (App/fw_update.c): never returns, no "ok"

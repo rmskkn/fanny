@@ -4,6 +4,7 @@
 
 #include "autocurve.h"
 #include "board.h"
+#include "config.h"
 #include "fan.h"
 #include "fw_update.h"
 #include "protocol.h"
@@ -91,7 +92,7 @@ static bool parse_channels(const char *s, unsigned *first, unsigned *last)
 
 static void cmd_get(void)
 {
-	char out[LINE_MAX];
+	char out[80]; /* the fan line is longer than LINE_MAX with dcfreq */
 	char *p;
 
 	for (unsigned ch = 0; ch < FAN_COUNT; ch++) {
@@ -113,6 +114,7 @@ static void cmd_get(void)
 			p = put_str(p, "none");
 			break;
 		}
+		p = put_kv(p, "dcfreq", fan_dc_freq(ch));
 		*p = '\0';
 		emit(out);
 	}
@@ -208,6 +210,19 @@ static const char *cmd_mode(char **argv, int argc)
 		return "mode must be pwm or dc";
 	for (unsigned ch = first; ch < last; ch++)
 		fan_set_mode(ch, mode);
+	return NULL;
+}
+
+static const char *cmd_dcfreq(char **argv, int argc)
+{
+	unsigned first, last, hz;
+
+	if (argc != 3 || !parse_channels(argv[1], &first, &last))
+		return "usage: dcfreq <1-4|all> <5-1000>";
+	if (!parse_uint(argv[2], &hz) || hz < DC_FREQ_MIN_HZ || hz > DC_FREQ_MAX_HZ)
+		return "dcfreq must be 5-1000";
+	for (unsigned ch = first; ch < last; ch++)
+		fan_set_dc_freq(ch, hz);
 	return NULL;
 }
 
@@ -324,6 +339,8 @@ void protocol_exec(char *s)
 		err = cmd_set(argv, argc);
 	} else if (strcmp(argv[0], "mode") == 0) {
 		err = cmd_mode(argv, argc);
+	} else if (strcmp(argv[0], "dcfreq") == 0) {
+		err = cmd_dcfreq(argv, argc);
 	} else if (strcmp(argv[0], "curve") == 0) {
 		err = cmd_curve(argv, argc);
 	} else if (strcmp(argv[0], "auto") == 0) {
@@ -334,7 +351,7 @@ void protocol_exec(char *s)
 	} else if (strcmp(argv[0], "fwver") == 0 && argc == 1) {
 		emit(FANNY_VERSION_STRING);
 	} else if (strcmp(argv[0], "help") == 0 && argc == 1) {
-		emit("get | set <1-4|all> <0-100> | mode <1-4|all> pwm|dc | "
+		emit("get | set <1-4|all> <0-100> | mode <1-4|all> pwm|dc | dcfreq <1-4|all> <hz> | "
 		     "curve <1-4|all> [t:d,...] | auto on|off | update | ping | version | fwver");
 	} else {
 		err = "unknown command";

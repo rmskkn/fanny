@@ -21,9 +21,13 @@ bool fan_set_duty(unsigned ch, unsigned duty);
 /* Call from the main loop; ends the start-up kick. */
 void fan_update(uint32_t now_ms);
 bool fan_set_mode(unsigned ch, enum fan_mode mode);
+/* dc-mode supply chop frequency in Hz, DC_FREQ_MIN_HZ..DC_FREQ_MAX_HZ
+ * (config.h). Starts at DC_FREQ_DEFAULT_HZ. Ignored in pwm mode. */
+bool fan_set_dc_freq(unsigned ch, unsigned hz);
 
 unsigned fan_duty(unsigned ch);
 enum fan_mode fan_mode(unsigned ch);
+unsigned fan_dc_freq(unsigned ch);
 
 /* Failsafe: every channel to 100 %, modes kept. */
 void fan_force_full(void);

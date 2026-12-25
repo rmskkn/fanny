@@ -22,6 +22,14 @@ static const enum tim_oc_id oc[FAN_COUNT] = { TIM_OC3, TIM_OC2, TIM_OC1, TIM_OC4
 static const uint32_t dcen_port[FAN_COUNT] = { GPIOA, GPIOA, GPIOA, GPIOB };
 static const uint16_t dcen_pin[FAN_COUNT]  = { GPIO6, GPIO7, GPIO8, GPIO1 };
 
+static unsigned signal_pct[FAN_COUNT];
+/* Shared with pwm_dc_tick() (SysTick ISR). */
+static volatile bool dc_enabled[FAN_COUNT];
+static volatile unsigned dc_period_ticks[FAN_COUNT];
+static volatile unsigned dc_on_ticks[FAN_COUNT];
+static unsigned dc_phase[FAN_COUNT]; /* ISR only */
+static bool dc_hold[FAN_COUNT];      /* ISR only, see pwm_dc_hold() */
+
 static void timer_start(uint32_t tim, uint32_t period, const enum tim_oc_id *ocs)
 {
 	timer_set_mode(tim, TIM_CR1_CKD_CK_INT, TIM_CR1_CMS_EDGE, TIM_CR1_DIR_UP);
@@ -65,20 +73,62 @@ void pwm_init(void)
 	}
 }
 
-void pwm_set_signal(unsigned ch, unsigned pct)
+/* dc mode holds the TIM4 output high (CCR 0 in PWM2), so Q_inv stays on and
+ * the chop runs through Q_en alone. Pin 4 sits low then (Q10 on), which a
+ * 3-pin fan does not have. */
+static void write_signal(unsigned ch)
 {
+	unsigned pct = signal_pct[ch];
 	uint32_t ccr = 0;
 
-	if (pct > 0)
+	if (!dc_enabled[ch] && pct > 0)
 		ccr = SIGNAL_PERIOD * (PWM_MIN_PCT * 99u + (pct - 1u) * (100u - PWM_MIN_PCT))
 		      / (100u * 99u);
 	timer_set_oc_value(TIM4, oc[ch], ccr);
 }
 
+void pwm_set_signal(unsigned ch, unsigned pct)
+{
+	signal_pct[ch] = pct;
+	dc_on_ticks[ch] = pct * dc_period_ticks[ch] / 100u;
+	write_signal(ch);
+}
+
 void pwm_set_dc_enable(unsigned ch, bool enable)
 {
-	if (enable)
-		gpio_set(dcen_port[ch], dcen_pin[ch]);
-	else
+	dc_enabled[ch] = enable;
+	write_signal(ch);
+	if (!enable)
 		gpio_clear(dcen_port[ch], dcen_pin[ch]);
+}
+
+void pwm_set_dc_freq(unsigned ch, unsigned hz)
+{
+	dc_period_ticks[ch] = PWM_DC_TICK_HZ / hz;
+	dc_on_ticks[ch] = signal_pct[ch] * dc_period_ticks[ch] / 100u;
+}
+
+/* FANn_DCEN high = Q_en on = Q_hs off = fan unpowered. */
+void pwm_dc_tick(void)
+{
+	for (unsigned ch = 0; ch < FAN_COUNT; ch++) {
+		if (!dc_enabled[ch])
+			continue;
+		if (++dc_phase[ch] >= dc_period_ticks[ch])
+			dc_phase[ch] = 0;
+		if (dc_hold[ch] || dc_phase[ch] < dc_on_ticks[ch])
+			gpio_clear(dcen_port[ch], dcen_pin[ch]);
+		else
+			gpio_set(dcen_port[ch], dcen_pin[ch]);
+	}
+}
+
+bool pwm_dc_chopping(unsigned ch)
+{
+	return dc_enabled[ch] && dc_on_ticks[ch] < dc_period_ticks[ch];
+}
+
+void pwm_dc_hold(unsigned ch, bool hold)
+{
+	dc_hold[ch] = hold;
 }

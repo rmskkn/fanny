@@ -31,6 +31,9 @@ duty = 40
 # A 3-pin fan on the motor-switch channel (DC mode). It will not start below
 # roughly 30-40% duty, so the curve's lowest point should clear that, not 0.
 type = dc
+# Supply chop frequency in Hz (5-1000, board default 25). Tune per fan: too
+# high and the fan's own capacitor keeps it near full speed at any duty.
+dc_freq = 25
 mode = curve
 sensor = 1
 curve = 30:35, 50:60, 65:100

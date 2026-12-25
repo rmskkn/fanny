@@ -41,4 +41,21 @@
  * so 1..100 % is mapped linearly onto 10..100 %; 0 % stays off. */
 #define PWM_MIN_PCT 10u
 
+/* pwm.c / fan.c: dc-mode supply chop frequency, per channel, set with the
+ * `dcfreq` command. At 25 kHz a 3-pin fan's input capacitor stays charged
+ * and the fan runs near full speed at any duty above its stall point, so dc
+ * mode chops slowly in software (PWM_DC_TICK_HZ ticks). The best value
+ * depends on the fan. MAX keeps at least 10 ticks (10 % steps) per period. */
+#define DC_FREQ_DEFAULT_HZ 25u
+#define DC_FREQ_MIN_HZ     5u
+#define DC_FREQ_MAX_HZ     1000u
+/* tach.c: a chopped dc-mode fan has no steady tach signal, so every
+ * STRETCH_EVERY_MS its supply is held on (pulse stretching) until
+ * STRETCH_EDGES tach edges arrive or STRETCH_MAX_MS passes. RPM comes from
+ * the edge spacing, skipping the first BLANK_US while the fan powers up. */
+#define DC_TACH_STRETCH_EVERY_MS 2000u
+#define DC_TACH_STRETCH_MAX_MS   500u
+#define DC_TACH_STRETCH_EDGES    3u
+#define DC_TACH_BLANK_US         1000u
+
 #endif

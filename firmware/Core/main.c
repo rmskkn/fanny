@@ -7,6 +7,7 @@
 #include "board.h"
 #include "fan.h"
 #include "protocol.h"
+#include "pwm.h"
 #include "safety.h"
 #include "tach.h"
 #include "thermal.h"
@@ -14,9 +15,18 @@
 
 static volatile uint32_t ms_ticks;
 
+/* Runs at PWM_DC_TICK_HZ for the dc-mode chop and its tach pulse
+ * stretching; millis() counts every 10th. */
 void sys_tick_handler(void)
 {
-	ms_ticks = (ms_ticks + 1) & INT32_MAX;
+	static unsigned sub;
+
+	pwm_dc_tick();
+	tach_tick();
+	if (++sub == PWM_DC_TICK_HZ / 1000u) {
+		sub = 0;
+		ms_ticks = (ms_ticks + 1) & INT32_MAX;
+	}
 }
 
 uint32_t millis(void)
@@ -54,7 +64,7 @@ int main(void)
 	rcc_clock_setup_pll(&rcc_hse_configs[RCC_CLOCK_HSE8_72MHZ]);
 
 	systick_set_clocksource(STK_CSR_CLKSOURCE_AHB);
-	systick_set_reload(rcc_ahb_frequency / 1000 - 1);
+	systick_set_reload(rcc_ahb_frequency / PWM_DC_TICK_HZ - 1);
 	systick_interrupt_enable();
 	systick_counter_enable();
 

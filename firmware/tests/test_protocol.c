@@ -19,6 +19,7 @@
 
 static unsigned duties[FAN_COUNT] = { 100, 100, 100, 100 };
 static enum fan_mode modes[FAN_COUNT];
+static unsigned dc_freqs[FAN_COUNT] = { 25, 25, 25, 25 };
 static int host_seen;
 static bool autocurve_on;
 static bool host_check_enabled = true;
@@ -26,8 +27,10 @@ static bool host_check_enabled = true;
 uint32_t millis(void) { return 0; }
 bool fan_set_duty(unsigned ch, unsigned d) { duties[ch] = d; return true; }
 bool fan_set_mode(unsigned ch, enum fan_mode m) { modes[ch] = m; return true; }
+bool fan_set_dc_freq(unsigned ch, unsigned hz) { dc_freqs[ch] = hz; return true; }
 unsigned fan_duty(unsigned ch) { return duties[ch]; }
 enum fan_mode fan_mode(unsigned ch) { return modes[ch]; }
+unsigned fan_dc_freq(unsigned ch) { return dc_freqs[ch]; }
 unsigned tach_rpm(unsigned ch) { return 1200 + 30 * ch; }
 unsigned thermal_ain_raw(unsigned k) { return 2048 + k; }
 unsigned thermal_ain_mv(unsigned k) { return 1650 + k; }
@@ -114,6 +117,24 @@ int main(void)
 	CHECK(strcmp(out, "ok\n") == 0);
 	CHECK(modes[2] == FAN_MODE_DC && modes[1] == FAN_MODE_PWM);
 
+	run("dcfreq 3 100\n");
+	CHECK(strcmp(out, "ok\n") == 0);
+	CHECK(dc_freqs[2] == 100 && dc_freqs[1] == 25);
+	run("dcfreq all 5\n");
+	CHECK(strcmp(out, "ok\n") == 0);
+	CHECK(dc_freqs[0] == 5 && dc_freqs[3] == 5);
+	run("dcfreq all 1000\n");
+	CHECK(strcmp(out, "ok\n") == 0);
+	run("dcfreq 2 4\n");
+	CHECK(strcmp(out, "err dcfreq must be 5-1000\n") == 0);
+	run("dcfreq 2 1001\n");
+	CHECK(strcmp(out, "err dcfreq must be 5-1000\n") == 0);
+	CHECK(dc_freqs[1] == 1000); /* rejected values leave it unchanged */
+	run("dcfreq 5 100\n");
+	CHECK(strcmp(out, "err usage: dcfreq <1-4|all> <5-1000>\n") == 0);
+	run("dcfreq 3 25\n");
+	CHECK(strcmp(out, "ok\n") == 0);
+
 	run("auto on\n");
 	CHECK(strcmp(out, "ok\n") == 0);
 	CHECK(autocurve_on && !host_check_enabled);
@@ -176,10 +197,10 @@ int main(void)
 	CHECK(strcmp(out, "curve 2 10:30,20:40\nok\n") == 0);
 
 	run("get\n");
-	CHECK(strstr(out, "fan 1 mode=pwm duty=0 rpm=1200 stall=0 curve=ok\n") != NULL);
-	CHECK(strstr(out, "fan 2 mode=pwm duty=0 rpm=1230 stall=0 curve=ok\n") != NULL);
-	CHECK(strstr(out, "fan 3 mode=dc duty=70 rpm=1260 stall=0 curve=ok\n") != NULL);
-	CHECK(strstr(out, "fan 4 mode=pwm duty=0 rpm=1290 stall=1 curve=ok\n") != NULL);
+	CHECK(strstr(out, "fan 1 mode=pwm duty=0 rpm=1200 stall=0 curve=ok dcfreq=1000\n") != NULL);
+	CHECK(strstr(out, "fan 2 mode=pwm duty=0 rpm=1230 stall=0 curve=ok dcfreq=1000\n") != NULL);
+	CHECK(strstr(out, "fan 3 mode=dc duty=70 rpm=1260 stall=0 curve=ok dcfreq=25\n") != NULL);
+	CHECK(strstr(out, "fan 4 mode=pwm duty=0 rpm=1290 stall=1 curve=ok dcfreq=1000\n") != NULL);
 	CHECK(strstr(out, "ain 4 raw=2051 mv=1653\n") != NULL);
 	CHECK(strstr(out, "v12 raw=2988 mv=12050\n") != NULL);
 	CHECK(strstr(out, "ntc 1 temp=25\n") != NULL);
