@@ -1,14 +1,14 @@
 ---
 name: release
-description: Cut a tagged release for the fanny repo (firmware + hardware). Use whenever the user asks to prepare, cut, tag, or ship a release, or names a version like "1.0.1", "v1.0.1", or "next release" — tag push is the only trigger, there is no separate version-bump step or CHANGELOG to edit.
+description: Cut a tagged release for the fanny repo (firmware + hardware + host package). Use whenever the user asks to prepare, cut, tag, or ship a release, or names a version like "1.0.1", "v1.0.1", or "next release". The tag push triggers CI; the only file to bump first is host/pyproject.toml, and there is no CHANGELOG.
 ---
 
 # Release (fanny)
 
-A release here is just an annotated git tag pushed to `origin`. CI does
-the rest: builds firmware, exports gerbers, and attaches both to a
-GitHub release. There is no version file to bump and no changelog file
-to write — don't go looking for one.
+A release here is an annotated git tag pushed to `origin`, plus one
+version bump in `host/pyproject.toml` committed before it. CI does the
+rest: builds firmware, exports gerbers, and attaches both to a GitHub
+release. There is no changelog file to write; don't go looking for one.
 
 ## What a tag triggers
 
@@ -37,14 +37,21 @@ to write — don't go looking for one.
    patch for fixes, minor for new features, major for breaking
    changes — but if the user names an exact version, use that one even
    if it doesn't match semver strictly; it's their call.
-3. Tag and push:
+3. Bump the host package. When the new version differs from `version`
+   in `host/pyproject.toml`, set it to `X.Y.Z` (no `v`), run `make` and
+   `make test`, and commit only that file as
+   `host: bump package version to X.Y.Z` with the sign-off. Push that
+   commit to `origin/main` before tagging, so the tag points at it.
+4. Tag and push:
    ```
    git tag -a vX.Y.Z -m "vX.Y.Z"
    git push origin vX.Y.Z
    ```
-4. Watch the workflow: `gh run watch` (or `gh run list --workflow=release.yml`
+5. Watch the workflow: `gh run watch` (or `gh run list --workflow=release.yml`
    to find the run id first if it hasn't picked it up yet).
-5. Verify: `gh release view vX.Y.Z` should show the three assets above.
+6. Verify: `gh release view vX.Y.Z` should show the assets above, and
+   `git show vX.Y.Z:host/pyproject.toml | grep ^version` should print
+   `X.Y.Z`.
 
 ## Things that look like they need touching but don't
 
