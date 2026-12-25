@@ -9,7 +9,8 @@ up on the host as a USB CDC serial port (`/dev/ttyACM*` or `COMx`).
 ## Key features
 
 - **4 independent fan channels.** Each one switches between `pwm` (4-pin
-  signal control) and `dc` (3-pin supply chopping) at runtime.
+  signal control) and `dc` (3-pin supply chopping) at runtime. The `dc`
+  chop frequency is set per channel, from 5 to 1000 Hz.
 - **4 analog inputs** for NTC or voltage sensors plus 12 V rail sensing. All
   share one ADC scan with mV conversion.
 - **Tach and stall detection** on all 4 channels. Fans 1-3 are counted by
@@ -108,9 +109,9 @@ flowchart TB
         end
         subgraph DCMODE["DC-mode motor switch per channel"]
             QINV["Q_inv BSS138"] --> QEN["Q_en gated by FANn_DCEN"] --> QPNP["Q_pnp AO3401A pull-up"] --> QHS["Q_hs AO3401A"] --> FSW["fan +12V motor switch"]
-            GPIO["PA6 PA7 PA8 PB1 GPIO"] --> QEN
+            GPIO["PA6 PA7 PA8 PB1 GPIO chop 5..1000Hz"] --> QEN
         end
-        TIM4 -. reuses PWM signal .-> QINV
+        TIM4 -. held high in DC mode .-> QINV
         subgraph TACHLANE["Tach"]
             FT["fan tach"] --> PU["10k pull-up"] --> RC["RC filter"] --> EXTI["TIM1/2/3 counters, EXTI PB15"]
         end
@@ -133,8 +134,8 @@ flowchart TB
 
 | Function | Pins | Peripheral |
 |---|---|---|
-| Fan 1–4 PWM signal and the motor-switch chop signal in DC mode | PB6 PB7 PB8 PB9 | TIM4 CH1–4 at 25 kHz |
-| Fan 1–4 DC-mode enable | PA6 PA7 PA8 PB1 | plain push-pull GPIO |
+| Fan 1–4 PWM signal, held high in DC mode so Q_inv stays on | PB6 PB7 PB8 PB9 | TIM4 CH1–4 at 25 kHz |
+| Fan 1–4 DC-mode enable and motor-switch chop | PA6 PA7 PA8 PB1 | plain push-pull GPIO, toggled from the 10 kHz SysTick at the channel's `dcfreq` |
 | Fan 1–3 tach | PA9 PA15 PB5 | TIM1 CH2, TIM2 CH1 (partial remap 1), TIM3 CH2 (partial remap), each in external clock mode counting falling edges in hardware |
 | Fan 4 tach | PB15 | EXTI15 on both edges, counted only on a real high-to-low level change |
 | AIN1–AIN4 | PA0–PA3 | ADC1 IN0–IN3 |
@@ -384,11 +385,13 @@ is one line ending in `\n` and each reply ends with `ok` or `err <reason>`.
 ok
 > mode 3 dc         pwm (4-pin) | dc (3-pin)
 ok
+> dcfreq 3 25       dc-mode chop 5..1000 Hz for fan 1..4 or "all"
+ok
 > get
-fan 1 mode=pwm duty=100 rpm=1590 stall=0
-fan 2 mode=pwm duty=40 rpm=780 stall=0
-fan 3 mode=dc duty=100 rpm=1200 stall=0
-fan 4 mode=pwm duty=100 rpm=0 stall=1
+fan 1 mode=pwm duty=100 rpm=1590 stall=0 curve=none dcfreq=25
+fan 2 mode=pwm duty=40 rpm=780 stall=0 curve=none dcfreq=25
+fan 3 mode=dc duty=100 rpm=1200 stall=0 curve=none dcfreq=25
+fan 4 mode=pwm duty=100 rpm=0 stall=1 curve=none dcfreq=25
 ain 1 raw=2047 mv=1649
 ...
 v12 mv=12043
@@ -407,6 +410,7 @@ pip install -r host/requirements.txt
 python3 host/fanctl.py -p /dev/ttyACM0 get
 python3 host/fanctl.py set all 50
 python3 host/fanctl.py mode 3 dc
+python3 host/fanctl.py dcfreq 3 25
 python3 host/fanctl.py watch -i 2
 ```
 
@@ -434,6 +438,12 @@ python3 host/fanctl.py -p /dev/ttyACM1 set 2 40   # board on another port
   for a 4-pin fan, `dc` for a 3-pin fan. It falls back to `pwm` at every
   boot and after every reconnect so the channel of a 3-pin fan needs
   `mode N dc` sent again each time.
+- `dcfreq <1-4|all> <5-1000>` sets how fast a `dc` channel chops the fan
+  supply, in Hz. It starts at 25 Hz and returns there after every reset,
+  like `mode`. The right value depends on the fan. Near 25 kHz a fan's
+  input capacitor stays charged and the fan runs close to full speed at any
+  duty, while a few tens of Hz lets the speed follow the duty. `pwm`
+  channels ignore it.
 
 The `FanController` class in `fanctl.py` can be imported to build a control
 daemon. One example is a daemon that maps an NTC reading from `ain` onto a fan
@@ -448,8 +458,9 @@ to a constant duty or to a temperature curve driven by one AIN input or to a
 curve driven by the temperature of an NVIDIA GPU through `sensor = gpuN` read
 via `nvidia-smi` using the higher of the core and memory temperature. A
 managed channel also takes `type = pwm` for the 4-pin default or `type = dc`
-for a 3-pin fan. The daemon sends `mode` once at startup and again after every
-reconnect because a firmware reset returns every channel to `pwm`. It sends
+for a 3-pin fan, and `dc_freq = N` to set its chop frequency. The daemon
+sends `mode` and `dcfreq` once at startup and again after every reconnect
+because a firmware reset returns every channel to `pwm` at 25 Hz. It sends
 `auto off` at the same points, because the board ignores `set` while `auto on`
 runs. Stopping the daemon leaves the board in `auto off`, so run
 `fanctl.py auto on` to hand control back to the board. Every cycle
@@ -498,8 +509,10 @@ loginctl enable-linger "$USER"   # only if the board must run with no user sessi
   the firmware never sends less than 10 % unless you set 0 %. At 1 % that fan
   runs at about 200 rpm. Every other setting lands a little above its raw
   value: 50 % sends 55 %.
-- **3-pin fans in `dc` mode won't start below ~30-40 % duty** (motor limit,
-  not firmware). Set a curve minimum above it.
+- **The lowest usable `dc` duty depends on the fan and on `dcfreq`.** A
+  3-pin fan tested at 25 Hz kept turning at about 300 rpm down to 10 %. A
+  stopped fan set below 30 % first runs at 30 % for 2 s to get started. Set
+  a curve minimum above the point where your fan stops.
 - **Fan 4 tach uses an interrupt, not a hardware counter.** Each counter
   needs a whole timer, and the STM32F103 has four: TIM1-TIM3 count fans
   1-3 and TIM4 makes the PWM. Fan 4 runs on EXTI15 with a pin-level check
@@ -508,10 +521,15 @@ loginctl enable-linger "$USER"   # only if the board must run with no user sessi
   runtime can merge.
 - **JTAG is off** because fan 2 tach uses PA15. SWD on PA13/PA14 still
   flashes and debugs the board.
-- **Tach under-reads in `dc` mode** since the fan is unpowered during the
-  chopped-off phase. `stall` is only meaningful near 100 % duty.
-- **25 kHz chop stresses a fan's input cap** but stays inaudible. All four
-  `pwm` channels share one chop frequency.
+- **Tach in `dc` mode comes from pulse stretching.** A chopped fan loses
+  power on every off-phase, so its tach line carries the chop instead of
+  the rotation. Every 2 s the firmware holds the supply on until three tach
+  edges arrive (500 ms at most), skips the first 1 ms, and works out rpm from
+  the edge spacing. Each stretch briefly speeds the fan up, which may be
+  audible at low duty. It also adds some on-time, which keeps a slow fan
+  turning a bit below the duty it would stall at otherwise.
+- **Low chop frequencies can be audible.** A few tens of Hz can tick and
+  1 to 5 kHz can whine. Pick the `dcfreq` that sounds best with your fan.
 
 ## Special thanks
 
