@@ -1,0 +1,30 @@
+# SPDX-License-Identifier: GPL-3.0-only
+# Host tools for the fanny USB fan controller, installable with pip:
+#
+#   pip install ./host        (or: pip install -e ./host while developing)
+#
+# The tools stay flat modules, so `python3 host/fanctl.py ...` from a checkout
+# keeps working the same way as the installed commands.
+
+[build-system]
+requires = ["setuptools>=77"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "fanny-host"
+version = "1.1.2"
+description = "Host tools for the fanny STM32 USB fan controller: CLI, curve daemon, OTA updater"
+license = "GPL-3.0-only"
+requires-python = ">=3.9"
+dependencies = ["pyserial>=3.5"]
+
+[project.urls]
+Homepage = "https://github.com/rmskkn/fanny"
+
+[project.scripts]
+fanctl = "fanctl:main"
+fancontrold = "fancontrold:main"
+fwtool = "fwtool:cli"
+
+[tool.setuptools]
+py-modules = ["fanctl", "fancontrold", "fwtool", "usb_port"]

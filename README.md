@@ -19,8 +19,9 @@ up on the host as a USB CDC serial port (`/dev/ttyACM*` or `COMx`).
   state by default, held there by pull resistors alone. A fan runs at
   100% on power-up, after a crash, or while the MCU sits in reset. No
   firmware or host required.
-- **Text protocol over USB CDC.** Comes with a Python CLI (`fanctl.py`) and
-  a daemon (`fancontrold.py`) for temperature or GPU-temperature curves.
+- **Text protocol over USB CDC.** Comes with a Python CLI (`fanctl`) and
+  a daemon (`fancontrold`) for temperature or GPU-temperature curves,
+  installable with pip.
 
 ## Repository structure
 
@@ -39,7 +40,7 @@ up on the host as a USB CDC serial port (`/dev/ttyACM*` or `COMx`).
 │   ├── pcb_3d.png     3D render of the placed board
 │   ├── pcb_top.png    placement plot seen from the top
 │   └── datasheets/    links to the key datasheets
-└── host/              fanctl.py command-line client (pyserial)
+└── host/              host tools package: fanctl, fancontrold, fwtool (pyserial)
 ```
 
 ## Prerequisites
@@ -191,7 +192,7 @@ the same mode.
 A different R25 needs a matching pull-up swap, since the pull-up sets both
 the divider's output range and the firmware's calibration constant: match
 `ntc_r25` (host) and `ntc_calib_ain1..4` (firmware) to the new part's R25 and
-B, and re-check `fanctl.py get`'s `ain N mv` against a known temperature
+B, and re-check `fanctl get`'s `ain N mv` against a known temperature
 before trusting the curve.
 
 ### MCU
@@ -303,10 +304,11 @@ link the host tools already use, no SWD required.
 
 To flash a published release without building anything locally, grab
 `fanny_ota.bin` from the [releases
-page](https://github.com/rmskkn/fanny/releases) and send it as is:
+page](https://github.com/rmskkn/fanny/releases) and send it as is with
+`fwtool`, which comes with the [host tools](#host-tool):
 
 ```sh
-python3 host/fwtool.py flash fanny_ota.bin
+fwtool flash fanny_ota.bin
 ```
 
 This sends `update` over the running app's own line protocol, which
@@ -405,13 +407,26 @@ ok
 
 ## Host tool
 
+The host tools are one Python package in `host/`. It installs three
+commands: `fanctl` (the command-line client), `fancontrold` (the curve
+daemon below) and `fwtool` (firmware updates over USB). pipx puts them in
+`~/.local/bin`:
+
 ```sh
-pip install -r host/requirements.txt
-python3 host/fanctl.py -p /dev/ttyACM0 get
-python3 host/fanctl.py set all 50
-python3 host/fanctl.py mode 3 dc
-python3 host/fanctl.py dcfreq 3 25
-python3 host/fanctl.py watch -i 2
+pipx install ./host                 # from a checkout
+pipx install "git+https://github.com/rmskkn/fanny.git#subdirectory=host"   # no clone needed
+```
+
+Plain `pip install ./host` works too, inside a virtualenv. The scripts
+still run from a checkout without installing, after
+`pip install -r host/requirements.txt`, as `python3 host/fanctl.py ...`.
+
+```sh
+fanctl -p /dev/ttyACM0 get
+fanctl set all 50
+fanctl mode 3 dc
+fanctl dcfreq 3 25
+fanctl watch -i 2
 ```
 
 ### Setting one fan
@@ -420,19 +435,19 @@ Use the fan number from 1 to 4 in place of `all`. Fan 1 is header J4 and fan
 4 is header J7.
 
 ```sh
-python3 host/fanctl.py set 1 50      # fan 1 to 50 %
-python3 host/fanctl.py set 3 80      # fan 3 to 80 %
-python3 host/fanctl.py set 4 0       # fan 4 to 0 % (some fans keep turning slowly)
-python3 host/fanctl.py -p /dev/ttyACM1 set 2 40   # board on another port
+fanctl set 1 50      # fan 1 to 50 %
+fanctl set 3 80      # fan 3 to 80 %
+fanctl set 4 0       # fan 4 to 0 % (some fans keep turning slowly)
+fanctl -p /dev/ttyACM1 set 2 40   # board on another port
 ```
 
 - Each command sets one fan or all fans. Lists such as `1,2` and ranges such
   as `1-3` are not accepted.
-- To check a fan run `python3 host/fanctl.py get` and read the
+- To check a fan run `fanctl get` and read the
   `fan N mode=... duty=... rpm=...` line.
 - With `auto off`, settings hold only while the host keeps talking to the
   board. When no command arrives for 20 s the fans fall back to the saved
-  curves, or 100 % without them. Keep `fanctl.py watch` or a control daemon
+  curves, or 100 % without them. Keep `fanctl watch` or a control daemon
   running to hold the values.
 - `mode <1-4|all> pwm|dc` picks the speed-control path for a channel: `pwm`
   for a 4-pin fan, `dc` for a 3-pin fan. It falls back to `pwm` at every
@@ -452,18 +467,19 @@ R<sub>NTC</sub> = 10 kΩ × mV / (VDDA − mV).
 
 ### Fan control daemon
 
-`host/fancontrold.py` is exactly that daemon. It reads an INI config shown in
-`host/fancontrol.conf.example`. The config can set each of the four channels
-to a constant duty or to a temperature curve driven by one AIN input or to a
-curve driven by the temperature of an NVIDIA GPU through `sensor = gpuN` read
-via `nvidia-smi` using the higher of the core and memory temperature. A
-managed channel also takes `type = pwm` for the 4-pin default or `type = dc`
+`fancontrold` (`host/fancontrold.py`) is exactly that daemon. It reads an
+INI config shown in `host/fancontrol.conf.example`. The config can set each
+of the four channels to a constant duty or to a temperature curve driven by
+one AIN input or to a curve driven by the temperature of an NVIDIA GPU
+through `sensor = gpuN` read via `nvidia-smi` using the higher of the core
+and memory temperature. A managed channel also takes `type = pwm` for the
+4-pin default or `type = dc`
 for a 3-pin fan, and `dc_freq = N` to set its chop frequency. The daemon
 sends `mode` and `dcfreq` once at startup and again after every reconnect
 because a firmware reset returns every channel to `pwm` at 25 Hz. It sends
 `auto off` at the same points, because the board ignores `set` while `auto on`
 runs. Stopping the daemon leaves the board in `auto off`, so run
-`fanctl.py auto on` to hand control back to the board. Every cycle
+`fanctl auto on` to hand control back to the board. Every cycle
 it re-sends the duty of each managed channel which doubles as the ping that
 holds off the 20 s firmware failsafe. A channel with no `[fanN]` section is
 left alone. `nvidia-smi` must be on `PATH` and no extra Python dependency is
@@ -486,7 +502,7 @@ Reboot the machine to load the nvidia modules. Verify with
 ```sh
 cp host/fancontrol.conf.example ~/.config/fancontrol.conf
 # edit ~/.config/fancontrol.conf for your sensors and curves
-python3 host/fancontrold.py                 # foreground, Ctrl-C to stop
+fancontrold                                 # foreground, Ctrl-C to stop
 ```
 
 To run it as a systemd user service:
@@ -494,7 +510,7 @@ To run it as a systemd user service:
 ```sh
 mkdir -p ~/.config/systemd/user
 cp host/systemd/fancontrold.service ~/.config/systemd/user/
-# edit ExecStart in that file to this repo's checkout path
+# ExecStart runs ~/.local/bin/fancontrold (pipx); edit it for a virtualenv install
 systemctl --user daemon-reload
 systemctl --user enable --now fancontrold.service
 loginctl enable-linger "$USER"   # only if the board must run with no user session logged in

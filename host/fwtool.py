@@ -422,8 +422,13 @@ def main():
         print(f"update flashed and verified ({sent} B plan)")
 
 
-if __name__ == "__main__":
+def cli():
+    """Entry point for the installed `fwtool` command and `python3 fwtool.py`."""
     try:
         main()
     except (ValueError, RuntimeError, TimeoutError, OSError) as e:
         sys.exit(str(e))
+
+
+if __name__ == "__main__":
+    cli()
